@@ -1,4 +1,4 @@
-import { ItemView, Menu, Notice, Platform, setIcon, TFile, WorkspaceLeaf } from "obsidian";
+import { ItemView, Menu, Notice, Platform, Scope, setIcon, TFile, WorkspaceLeaf } from "obsidian";
 
 import { runAgentLoop } from "@/core/AgentLoop";
 import { conversationTitle, localTimestamp, newConversationId, sanitizeFileName } from "@/core/conversationFormat";
@@ -41,6 +41,7 @@ export class ChatView extends ItemView {
   private messagesEl!: HTMLElement;
   private welcomeEl: HTMLElement | null = null;
   private inputEl!: HTMLTextAreaElement;
+  private sendScope!: Scope;
   private newButton!: HTMLButtonElement;
   private modelButton!: HTMLButtonElement;
   private modelLabelEl!: HTMLElement;
@@ -128,10 +129,27 @@ export class ChatView extends ItemView {
     });
     this.inputEl.addEventListener("input", () => this.autoResize());
     // The resting height differs from the focused one (see composer.css).
-    this.inputEl.addEventListener("focus", () => this.autoResize());
-    this.inputEl.addEventListener("blur", () => this.autoResize());
+    // Obsidian's keymap sees Mod+Enter first (and on iPadOS Cmd+Enter never
+    // reaches the textarea), so the shortcut goes through a scope that is
+    // active only while the composer has focus.
+    this.sendScope = new Scope(this.app.scope);
+    this.sendScope.register(["Mod"], "Enter", () => {
+      void this.handleSend();
+      return false;
+    });
+    this.inputEl.addEventListener("focus", () => {
+      this.app.keymap.pushScope(this.sendScope);
+      this.autoResize();
+    });
+    this.inputEl.addEventListener("blur", () => {
+      this.app.keymap.popScope(this.sendScope);
+      this.autoResize();
+    });
     this.inputEl.addEventListener("keydown", (evt) => {
-      if (evt.key === "Enter" && !evt.shiftKey && !Platform.isMobile) {
+      if (evt.key !== "Enter" || evt.defaultPrevented) return;
+      // Ctrl/Cmd+Enter also sends on phones and tablets, where a plain Enter
+      // inserts a newline. Only a plain Enter defers to an input method.
+      if (evt.ctrlKey || evt.metaKey || (!evt.shiftKey && !evt.isComposing && !Platform.isMobile)) {
         evt.preventDefault();
         void this.handleSend();
       }
@@ -190,6 +208,7 @@ export class ChatView extends ItemView {
   }
 
   async onClose(): Promise<void> {
+    this.app.keymap.popScope(this.sendScope);
     this.abortController?.abort();
   }
 

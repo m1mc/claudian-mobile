@@ -26,6 +26,16 @@
   overflow: hidden;
 }
 
+/* In dark mode, use the theme's own menu color, laid over an opaque base so
+   a translucent --menu-background still hides the transcript. */
+body.theme-dark .claudian-mobile-options {
+  background: linear-gradient(var(--menu-background), var(--menu-background)), var(--color-base-00);
+}
+
+body.theme-dark .claudian-mobile-options-control select {
+  background-color: black;
+}
+
 .claudian-mobile-options-header {
   display: flex;
   align-items: center;
