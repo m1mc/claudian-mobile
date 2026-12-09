@@ -2,7 +2,7 @@
    (upstream Claudian Mobile's original) spends on padding, so more of the
    transcript fits on a phone screen. Touch targets stay at least 30px. */
 .claudian-mobile-view.is-compact .claudian-mobile-messages {
-  padding: var(--size-2-3) var(--size-4-2) 0;
+  padding: var(--size-2-3) calc(var(--size-4-2) + 1em) 0;
   gap: var(--size-2-3);
 }
 
