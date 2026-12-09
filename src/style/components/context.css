@@ -15,7 +15,8 @@
   min-width: 0;
   height: 24px;
   padding: 0 var(--size-2-1) 0 var(--size-2-3);
-  border: 1px solid rgba(var(--cm-brand-rgb), 0.35);
+  /* Claude orange (--cm-brand) marks the note that will be sent. */
+  border: 1px solid var(--cm-brand);
   border-radius: 12px;
   background: rgba(var(--cm-brand-rgb), 0.08);
   color: var(--text-normal);

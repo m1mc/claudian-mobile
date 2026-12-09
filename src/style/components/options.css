@@ -15,12 +15,13 @@
   max-height: min(70vh, 560px);
   border: none;
   border-radius: var(--menu-radius, 10px);
-  /* The theme's background painted over an opaque base: themes such as
-     Transparent set --background-primary to transparent, which left the
-     transcript showing through the popover. */
-  background:
-    linear-gradient(var(--background-primary), var(--background-primary)),
-    var(--color-base-00);
+  /* An opaque fill a shade lighter than the page, like the native menus, so
+     the popover stands apart from the transcript. A fixed base color keeps it
+     readable under themes that make --background-primary transparent. No
+     translucency: the blur that would make it work is not rendered inside
+     Obsidian's raised mobile sidebars, as WebKit skips nested backdrop
+     filters. */
+  background: var(--color-base-25);
   box-shadow: var(--menu-shadow, var(--shadow-l));
   overflow: hidden;
 }
