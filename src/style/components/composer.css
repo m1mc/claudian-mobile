@@ -22,10 +22,10 @@
 
 .claudian-mobile-view textarea.claudian-mobile-input {
   width: 100%;
-  /* One line at rest; three while focused or holding text; grows with the
-     text up to 40% of the screen. */
+  /* One line at rest; five while focused or holding text; grows with the
+     text up to half of the visible viewport (capped in ChatView). */
   min-height: calc(1.4em + 2 * var(--size-4-2));
-  max-height: 40vh;
+  max-height: 50vh;
   resize: none;
   border: none;
   border-radius: 8px 8px 0 0;
@@ -38,7 +38,7 @@
 }
 
 .claudian-mobile-view textarea.claudian-mobile-input:is(:focus, :not(:placeholder-shown)) {
-  min-height: calc(4.2em + 2 * var(--size-4-2));
+  min-height: calc(7em + 2 * var(--size-4-2));
 }
 
 .claudian-mobile-view textarea.claudian-mobile-input:hover,

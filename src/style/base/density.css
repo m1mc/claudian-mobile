@@ -55,7 +55,7 @@
 }
 
 .claudian-mobile-view.is-compact textarea.claudian-mobile-input:is(:focus, :not(:placeholder-shown)) {
-  min-height: calc(4.2em + 2 * var(--size-2-3));
+  min-height: calc(7em + 2 * var(--size-2-3));
 }
 
 .claudian-mobile-view.is-compact .claudian-mobile-input-toolbar {

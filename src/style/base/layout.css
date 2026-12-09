@@ -9,6 +9,13 @@
   overflow: hidden;
 }
 
+/* Obsidian pads every view-content (bottom: max(safe-area, 32px)) with a
+   more specific selector, which left a gap under the composer. The composer
+   brings its own spacing, so the view itself stays unpadded. */
+.workspace-leaf-content .view-content.claudian-mobile-view {
+  padding: 0;
+}
+
 .claudian-mobile-messages {
   flex: 1 1 auto;
   overflow-y: auto;

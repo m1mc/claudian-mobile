@@ -567,8 +567,10 @@ export class ChatView extends ItemView {
 
   private autoResize(): void {
     this.inputEl.setCssStyles({ height: "auto" });
-    // Same cap as the CSS max-height (40vh), which the inline height would otherwise override.
-    const cap = Math.round(window.innerHeight * 0.4);
+    // Half of what is visible: on iOS the keyboard shrinks the visual viewport, not
+    // innerHeight. The CSS max-height (50vh) is the fallback without visualViewport.
+    const visible = window.visualViewport?.height ?? window.innerHeight;
+    const cap = Math.round(visible * 0.5);
     this.inputEl.setCssStyles({ height: `${Math.min(this.inputEl.scrollHeight, cap)}px` });
   }
 
