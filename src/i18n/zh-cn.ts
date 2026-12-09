@@ -29,6 +29,20 @@ export const zhCn: Strings = {
     confirmNewTitle: "新对话",
     confirmNewMessage: "这会清空当前对话，且无法撤销。",
     confirmNewAction: "开始新对话",
+    optionsButtonAria: "对话选项",
+    optionsTitle: "对话选项",
+    noteChipAria: (path) => `随本条消息发送：${path}`,
+    noteChipRemoveAria: "不附带这篇笔记",
+    noteChipAdd: "当前笔记",
+    layout: "布局",
+    densityNames: {
+      compact: "紧凑",
+      comfortable: "宽松",
+    },
+    textSize: "文字大小",
+    textSizeSmaller: "缩小文字",
+    textSizeLarger: "放大文字",
+    moreSettings: "全部设置…",
   },
   modal: {
     cancel: "取消",
@@ -88,6 +102,12 @@ export const zhCn: Strings = {
     maxIterations: "工具调用最大轮次",
     maxIterationsDesc: "单次回复最多可以进行多少轮工具调用的安全上限。",
     systemPrompt: "系统提示词",
+    includeActiveNote: "附带当前笔记",
+    includeActiveNoteDesc:
+      "发送消息时附带当前打开笔记的仓库路径（不含正文），模型需要时会用 read_note 自行读取。" +
+      "输入框上方的笔记标签可以对单条消息取消附带。",
+    density: "布局",
+    densityDesc: "对话界面的间距。紧凑布局在手机屏幕上能显示更多内容。",
     feishu: "飞书",
     feishuDescConnected: (name) => (name ? `已连接（${name}）。` : "已连接。") + "对话中可以搜索并阅读你的飞书云文档。",
     feishuDescDisconnected:

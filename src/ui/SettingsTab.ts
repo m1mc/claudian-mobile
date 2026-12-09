@@ -2,8 +2,9 @@ import { AbstractInputSuggest, App, Notice, Plugin, PluginSettingTab, setIcon, S
 import type { SettingDefinitionItem, TextComponent } from "obsidian";
 
 import { DEFAULT_BASE_URL, fetchModels, testConnection } from "@/core/AnthropicClient";
+import { applySettingValue, parseModelOptions } from "@/core/settingsModel";
 import type { AgentSettings, EffortLevel } from "@/core/types";
-import { EFFORT_LEVELS } from "@/core/types";
+import { DENSITIES, EFFORT_LEVELS } from "@/core/types";
 import type { FeishuService } from "@/feishu/FeishuService";
 import { DEFAULT_TIKHUB_BASE_URL } from "@/tikhub/api";
 import { LANGUAGE_NAMES, LANGUAGE_SETTINGS, setLanguage, t } from "@/i18n";
@@ -28,6 +29,8 @@ export const DEFAULT_SETTINGS: AgentSettings = {
     "Prefer patch_note for small edits and write_note only when replacing a note's full content. " +
     "Reply in the language the user writes in.",
   chatZoom: 1,
+  includeActiveNote: true,
+  density: "compact",
   feishu: null,
   tikhubApiKey: "",
   tikhubBaseUrl: DEFAULT_TIKHUB_BASE_URL,
@@ -75,6 +78,10 @@ export class ClaudianMobileSettingsTab extends PluginSettingTab {
     const effortOptions: Record<string, string> = {};
     for (const level of EFFORT_LEVELS) {
       effortOptions[level] = t().chat.effortNames[level];
+    }
+    const densityOptions: Record<string, string> = {};
+    for (const density of DENSITIES) {
+      densityOptions[density] = t().chat.densityNames[density];
     }
 
     return [
@@ -135,6 +142,16 @@ export class ClaudianMobileSettingsTab extends PluginSettingTab {
         control: { type: "textarea", key: "systemPrompt", rows: 6 },
       },
       {
+        name: s.includeActiveNote,
+        desc: s.includeActiveNoteDesc,
+        control: { type: "toggle", key: "includeActiveNote" },
+      },
+      {
+        name: s.density,
+        desc: s.densityDesc,
+        control: { type: "dropdown", key: "density", options: densityOptions },
+      },
+      {
         // Static desc keeps the entry findable via settings search; the
         // render callback swaps in the live connection status.
         name: s.feishu,
@@ -190,28 +207,14 @@ export class ClaudianMobileSettingsTab extends PluginSettingTab {
         this.requestUpdate();
         return;
       case "baseUrl":
-        settings.baseUrl = String(value).trim() || DEFAULT_BASE_URL;
-        break;
       case "modelOptions":
-        settings.modelOptions = parseModelOptions(String(value));
-        break;
       case "effort":
-        settings.effort = value as EffortLevel;
-        break;
-      case "maxOutputTokens": {
-        const n = Number(value);
-        if (!Number.isFinite(n) || n <= 0) return;
-        settings.maxOutputTokens = Math.floor(n);
-        break;
-      }
-      case "maxIterations": {
-        const n = Number(value);
-        if (!Number.isFinite(n) || n <= 0) return;
-        settings.maxIterations = Math.floor(n);
-        break;
-      }
+      case "maxOutputTokens":
+      case "maxIterations":
       case "systemPrompt":
-        settings.systemPrompt = String(value);
+      case "includeActiveNote":
+      case "density":
+        if (!applySettingValue(settings, key, value)) return;
         break;
       default:
         return;
@@ -512,6 +515,28 @@ export class ClaudianMobileSettingsTab extends PluginSettingTab {
       });
     });
 
+    new Setting(containerEl)
+      .setName(s.includeActiveNote)
+      .setDesc(s.includeActiveNoteDesc)
+      .addToggle((toggle) => {
+        toggle.setValue(this.host.settings.includeActiveNote).onChange(async (value) => {
+          this.host.settings.includeActiveNote = value;
+          await this.host.saveSettings();
+        });
+      });
+
+    new Setting(containerEl)
+      .setName(s.density)
+      .setDesc(s.densityDesc)
+      .addDropdown((dropdown) => {
+        for (const density of DENSITIES) {
+          dropdown.addOption(density, t().chat.densityNames[density]);
+        }
+        dropdown.setValue(this.host.settings.density).onChange(async (value) => {
+          if (applySettingValue(this.host.settings, "density", value)) await this.host.saveSettings();
+        });
+      });
+
     new Setting(containerEl).setName(s.feishu).then((setting) => this.configureFeishuSetting(setting));
 
     new Setting(containerEl)
@@ -587,14 +612,4 @@ export function mergeModelOptions(existing: string[], fetched: string[]): string
     }
   }
   return merged;
-}
-
-/** One model id per line; blank lines and duplicates are dropped. */
-export function parseModelOptions(raw: string): string[] {
-  const seen = new Set<string>();
-  for (const line of raw.split("\n")) {
-    const trimmed = line.trim();
-    if (trimmed) seen.add(trimmed);
-  }
-  return Array.from(seen);
 }

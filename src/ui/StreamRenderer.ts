@@ -1,4 +1,6 @@
-import { App, Component, MarkdownRenderer } from "obsidian";
+import { App, Component, MarkdownRenderer, setIcon } from "obsidian";
+
+import { noteDisplayName } from "@/core/noteContext";
 
 import { ToolCallBlockView } from "./ToolCallBlock";
 
@@ -25,8 +27,14 @@ export class StreamRenderer {
     private readonly component: Component,
   ) {}
 
-  renderUserMessage(text: string): void {
+  /** `notePath` is the current-note path sent with the message, shown as a chip. */
+  renderUserMessage(text: string, notePath?: string | null): void {
     const bubble = this.containerEl.createDiv({ cls: "claudian-mobile-message claudian-mobile-message-user" });
+    if (notePath) {
+      const chip = bubble.createDiv({ cls: "claudian-mobile-message-note", attr: { title: notePath } });
+      setIcon(chip.createSpan({ cls: "claudian-mobile-message-note-icon" }), "file-text");
+      chip.createSpan({ cls: "claudian-mobile-message-note-name", text: noteDisplayName(notePath) });
+    }
     bubble.createDiv({ cls: "claudian-mobile-message-text", text });
     this.scrollToBottom();
   }

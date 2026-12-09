@@ -1,12 +1,13 @@
 import { Plugin, WorkspaceLeaf } from "obsidian";
 
 import type { AgentSettings, RegisteredTool } from "@/core/types";
-import { EFFORT_LEVELS } from "@/core/types";
+import { clampChatZoom } from "@/core/settingsModel";
+import { DENSITIES, EFFORT_LEVELS } from "@/core/types";
 import { FeishuService } from "@/feishu/FeishuService";
 import { setLanguage, t } from "@/i18n";
 import { ConversationStore } from "@/store/ConversationStore";
 import { createToolRegistry } from "@/tools";
-import { ChatView, clampChatZoom, VIEW_TYPE_CHAT } from "@/ui/ChatView";
+import { ChatView, VIEW_TYPE_CHAT } from "@/ui/ChatView";
 import { ClaudianMobileSettingsTab, DEFAULT_SETTINGS } from "@/ui/SettingsTab";
 
 export default class ClaudianMobilePlugin extends Plugin {
@@ -75,6 +76,18 @@ export default class ClaudianMobilePlugin extends Plugin {
     }
   }
 
+  /**
+   * Opens this plugin's tab in Obsidian's settings window, for the entries
+   * the chat view's options panel does not carry (integrations, model tests).
+   * `app.setting` is not part of the public API, so a missing method just
+   * falls back to opening the settings window on its own.
+   */
+  openSettingsTab(): void {
+    const setting = (this.app as unknown as { setting?: { open?(): void; openTabById?(id: string): void } }).setting;
+    setting?.open?.();
+    setting?.openTabById?.(this.manifest.id);
+  }
+
   onunload(): void {
     // Views are torn down by Obsidian; ChatView.onClose() aborts any in-flight request.
   }
@@ -104,6 +117,13 @@ export default class ClaudianMobilePlugin extends Plugin {
       this.settings.effort = DEFAULT_SETTINGS.effort;
     }
     this.settings.chatZoom = clampChatZoom(this.settings.chatZoom);
+    // Both fields are new in this version, so older data.json lacks them.
+    if (typeof this.settings.includeActiveNote !== "boolean") {
+      this.settings.includeActiveNote = DEFAULT_SETTINGS.includeActiveNote;
+    }
+    if (!DENSITIES.includes(this.settings.density)) {
+      this.settings.density = DEFAULT_SETTINGS.density;
+    }
     // A hand-edited data.json can hold a malformed feishu block; treat it
     // as disconnected rather than letting bad shapes reach the OAuth layer.
     const feishu = this.settings.feishu;

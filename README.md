@@ -14,6 +14,9 @@ A minimal AI writing and knowledge agent for your Obsidian vault. It calls the A
   - `list_files` — list files and folders
 - Tool calls are rendered inline, and edits are shown as a diff before they land.
 - Model and reasoning effort can be switched from the composer, without opening settings.
+- The composer's options button opens a panel with every chat setting (model, reasoning effort, current-note attachment, layout, text size, output and tool-loop limits, endpoint, key, system prompt, language).
+- The open note can ride along with each message as a chip above the input. Only its vault path is sent; the model reads the note with `read_note` when the request needs it. Tap × on the chip to leave it out of one message, or turn the default off in the options.
+- Compact (default) and comfortable layouts.
 - Interface available in English and Simplified Chinese; by default it follows Obsidian's own language.
 - All paths are normalized and confined to the vault; the plugin cannot read or write outside it.
 - Works with any endpoint that implements the Anthropic `/v1/messages` streaming API, so you can point it at a proxy or a compatible third-party gateway.
@@ -51,6 +54,11 @@ Not yet available — this plugin is pending review.
 ### Via BRAT
 
 Install [BRAT](https://github.com/TfTHacker/obsidian42-brat) and add the beta plugin `Charlesxiaomi/claudian-mobile`.
+
+
+### This fork
+
+This is a fork of [Charlesxiaomi/claudian-mobile](https://github.com/Charlesxiaomi/claudian-mobile) that adds the options panel, the current-note chip and the compact layout. To use it with BRAT, add the beta plugin `m1mc/claudian-mobile` instead. It keeps the plugin id `claudian-mobile`, so it replaces the upstream install and keeps its settings and conversation.
 
 ## Development
 

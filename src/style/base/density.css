@@ -1,0 +1,92 @@
+/* Compact density: the default. Tightens the spacing the comfortable layout
+   (upstream Claudian Mobile's original) spends on padding, so more of the
+   transcript fits on a phone screen. Touch targets stay at least 30px. */
+.claudian-mobile-view.is-compact .claudian-mobile-messages {
+  padding: var(--size-2-3) var(--size-4-2) 0;
+  gap: var(--size-2-3);
+}
+
+.claudian-mobile-view.is-compact .claudian-mobile-message {
+  padding: var(--size-2-2) var(--size-4-2);
+  line-height: 1.45;
+}
+
+.claudian-mobile-view.is-compact .claudian-mobile-message-assistant {
+  padding-inline: 0;
+}
+
+.claudian-mobile-view.is-compact .claudian-mobile-message-user {
+  max-width: 92%;
+}
+
+.claudian-mobile-view.is-compact .claudian-mobile-message-assistant .claudian-mobile-message-text p {
+  margin-bottom: var(--size-2-3);
+}
+
+.claudian-mobile-view.is-compact .claudian-mobile-message-assistant .claudian-mobile-message-text :is(ul, ol) {
+  margin-block: var(--size-2-2);
+  padding-inline-start: var(--size-4-5);
+}
+
+.claudian-mobile-view.is-compact .claudian-mobile-message-assistant .claudian-mobile-message-text :is(h1, h2, h3, h4) {
+  margin-block: var(--size-4-2) var(--size-2-2);
+}
+
+.claudian-mobile-view.is-compact .claudian-mobile-message-assistant .claudian-mobile-message-text pre {
+  padding: var(--size-2-3) var(--size-4-2);
+}
+
+.claudian-mobile-view.is-compact .claudian-mobile-welcome {
+  min-height: 96px;
+  padding: var(--size-4-2);
+}
+
+.claudian-mobile-view.is-compact .claudian-mobile-welcome-text {
+  font-size: 20px;
+}
+
+.claudian-mobile-view.is-compact .claudian-mobile-composer {
+  padding: var(--size-2-2) var(--size-4-2) calc(var(--size-2-2) + env(safe-area-inset-bottom, 0px));
+}
+
+.claudian-mobile-view.is-compact textarea.claudian-mobile-input {
+  min-height: 34px;
+  padding: var(--size-2-3) var(--size-4-2);
+}
+
+.claudian-mobile-view.is-compact .claudian-mobile-input-toolbar {
+  gap: var(--size-2-1);
+  padding: 0 var(--size-2-2) var(--size-2-2);
+}
+
+.claudian-mobile-view.is-compact
+  :is(
+    button.claudian-mobile-icon-button,
+    button.claudian-mobile-send-button,
+    button.claudian-mobile-stop-button
+  ) {
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+}
+
+.claudian-mobile-view.is-compact button.claudian-mobile-chip-button {
+  height: 30px;
+  min-height: 30px;
+  padding: 0 var(--size-2-3);
+}
+
+.claudian-mobile-view.is-compact .claudian-mobile-tool-call {
+  margin: var(--size-2-1) 0;
+}
+
+.claudian-mobile-view.is-compact .claudian-mobile-tool-call-header {
+  min-height: 26px;
+  padding: var(--size-2-1) 0;
+  gap: var(--size-2-3);
+}
+
+.claudian-mobile-view.is-compact .claudian-mobile-tool-call-body {
+  padding-block: var(--size-2-1);
+  padding-inline-start: var(--size-4-2);
+}

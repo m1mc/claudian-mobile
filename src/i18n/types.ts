@@ -1,4 +1,4 @@
-import type { EffortLevel } from "@/core/types";
+import type { Density, EffortLevel } from "@/core/types";
 
 /** Languages the UI actually ships translations for. */
 export type Language = "en" | "zh-cn";
@@ -41,6 +41,21 @@ export interface Strings {
     confirmNewTitle: string;
     confirmNewMessage: string;
     confirmNewAction: string;
+    /** Tooltip on the composer's options (sliders) button. */
+    optionsButtonAria: string;
+    /** Title row of the options panel. */
+    optionsTitle: string;
+    /** Tooltip on the current-note chip; `path` is the vault path sent. */
+    noteChipAria: (path: string) => string;
+    noteChipRemoveAria: string;
+    /** Label of the faint chip that re-attaches the current note. */
+    noteChipAdd: string;
+    layout: string;
+    densityNames: Record<Density, string>;
+    textSize: string;
+    textSizeSmaller: string;
+    textSizeLarger: string;
+    moreSettings: string;
   };
   modal: {
     cancel: string;
@@ -92,6 +107,10 @@ export interface Strings {
     maxIterations: string;
     maxIterationsDesc: string;
     systemPrompt: string;
+    includeActiveNote: string;
+    includeActiveNoteDesc: string;
+    density: string;
+    densityDesc: string;
     feishu: string;
     /** `name` may be empty when the profile fetch failed; still connected. */
     feishuDescConnected: (name: string) => string;

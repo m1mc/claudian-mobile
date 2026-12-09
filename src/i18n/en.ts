@@ -29,6 +29,20 @@ export const en: Strings = {
     confirmNewTitle: "New conversation",
     confirmNewMessage: "This clears the current conversation. It cannot be undone.",
     confirmNewAction: "Start new",
+    optionsButtonAria: "Chat options",
+    optionsTitle: "Chat options",
+    noteChipAria: (path) => `Sent with this message: ${path}`,
+    noteChipRemoveAria: "Leave this note out",
+    noteChipAdd: "Current note",
+    layout: "Layout",
+    densityNames: {
+      compact: "Compact",
+      comfortable: "Comfortable",
+    },
+    textSize: "Text size",
+    textSizeSmaller: "Smaller text",
+    textSizeLarger: "Larger text",
+    moreSettings: "All settings…",
   },
   modal: {
     cancel: "Cancel",
@@ -94,6 +108,12 @@ export const en: Strings = {
     maxIterations: "Max tool-use iterations",
     maxIterationsDesc: "Safety cap on how many tool-call round-trips a single reply can make.",
     systemPrompt: "System prompt",
+    includeActiveNote: "Attach current note",
+    includeActiveNoteDesc:
+      "Send the vault path of the open note (not its content) with each message; the model reads it with " +
+      "read_note when needed. The note chip above the input leaves it out of a single message.",
+    density: "Layout",
+    densityDesc: "Spacing of the chat view. Compact fits more on a phone screen.",
     feishu: "Feishu",
     feishuDescConnected: (name) => (name ? `Connected as ${name}. ` : "Connected. ") + "Chat can search and read your Feishu cloud documents.",
     feishuDescDisconnected:

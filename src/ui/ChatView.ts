@@ -1,12 +1,15 @@
-import { ItemView, Menu, Notice, Platform, setIcon, WorkspaceLeaf } from "obsidian";
+import { ItemView, Menu, Notice, Platform, setIcon, TFile, WorkspaceLeaf } from "obsidian";
 
 import { runAgentLoop } from "@/core/AgentLoop";
-import type { ConversationMessage } from "@/core/types";
+import { buildNoteContextBlock, isNoteContextCandidate, noteDisplayName, parseNoteContext } from "@/core/noteContext";
+import { clampChatZoom } from "@/core/settingsModel";
+import type { ContentBlock, ConversationMessage } from "@/core/types";
 import { EFFORT_LEVELS } from "@/core/types";
 import { t } from "@/i18n";
 import type ClaudianMobilePlugin from "@/main";
 
 import { confirmAction } from "./ConfirmModal";
+import { OptionsPanel } from "./OptionsPanel";
 import { StreamRenderer } from "./StreamRenderer";
 
 export const VIEW_TYPE_CHAT = "claudian-mobile-chat";
@@ -28,8 +31,17 @@ export class ChatView extends ItemView {
   private modelLabelEl!: HTMLElement;
   private effortButton!: HTMLButtonElement;
   private effortLabelEl!: HTMLElement;
+  private optionsButton!: HTMLButtonElement;
+  private optionsPanel!: OptionsPanel;
+  private contextRowEl!: HTMLElement;
   private sendButton!: HTMLButtonElement;
   private stopButton!: HTMLButtonElement;
+  /**
+   * A one-message override of the "attach current note" default for one
+   * note: the chip's × sets attach=false, the faint chip sets attach=true.
+   * Cleared after each send, and ignored once another note is active.
+   */
+  private noteOverride: { path: string; attach: boolean } | null = null;
   private isStreaming = false;
   private abortController: AbortController | null = null;
   /** Distance between the two fingers when the current pinch began; 0 = not pinching. */
@@ -70,7 +82,21 @@ export class ChatView extends ItemView {
     // Claudian splits these across a nav row and a toolbar; on a phone the
     // vertical space matters more, so everything folds into one row.
     const composer = root.createDiv({ cls: "claudian-mobile-composer" });
+    const plugin = this.plugin;
+    this.optionsPanel = new OptionsPanel(composer, {
+      // A getter, so the panel never holds on to a replaced settings object.
+      get settings() {
+        return plugin.settings;
+      },
+      modelChoices: () => this.modelChoices(),
+      saveSettings: () => this.plugin.saveSettings(),
+      applyChatZoom: () => this.applyChatZoom(),
+      onLanguageChanged: () => this.plugin.onLanguageChanged(),
+      openSettingsTab: () => this.plugin.openSettingsTab(),
+    });
     const wrapper = composer.createDiv({ cls: "claudian-mobile-input-wrapper" });
+    // Copilot-style context row: the note that will ride along with the next message.
+    this.contextRowEl = wrapper.createDiv({ cls: "claudian-mobile-context-row" });
     this.inputEl = wrapper.createEl("textarea", {
       cls: "claudian-mobile-input",
       attr: { rows: "1" },
@@ -96,6 +122,12 @@ export class ChatView extends ItemView {
     this.effortLabelEl = this.effortButton.createSpan({ cls: "claudian-mobile-chip-label" });
     setIcon(this.effortButton.createSpan({ cls: "claudian-mobile-chip-chevron" }), "chevron-down");
     this.effortButton.addEventListener("click", (evt) => this.openEffortMenu(evt));
+    this.optionsButton = toolbar.createEl("button", { cls: "claudian-mobile-icon-button" });
+    setIcon(this.optionsButton, "sliders-horizontal");
+    this.optionsButton.addEventListener("click", () => {
+      this.optionsPanel.toggle();
+      this.optionsButton.toggleClass("is-active", this.optionsPanel.opened);
+    });
     this.sendButton = toolbar.createEl("button", { cls: "claudian-mobile-send-button" });
     setIcon(this.sendButton, "arrow-up");
     this.sendButton.addEventListener("click", () => void this.handleSend());
@@ -104,6 +136,13 @@ export class ChatView extends ItemView {
     this.stopButton.hide();
     this.stopButton.addEventListener("click", () => this.abortController?.abort());
     this.applyLanguage();
+    this.registerOptionsDismissal();
+
+    // The chip follows whichever note was last active, so track every switch.
+    this.registerEvent(this.app.workspace.on("file-open", () => this.renderContextRow()));
+    this.registerEvent(this.app.workspace.on("active-leaf-change", () => this.renderContextRow()));
+    this.registerEvent(this.app.vault.on("rename", () => this.renderContextRow()));
+    this.registerEvent(this.app.vault.on("delete", () => this.renderContextRow()));
 
     this.messages = await this.plugin.conversationStore.load();
     await this.renderHistory();
@@ -119,6 +158,7 @@ export class ChatView extends ItemView {
     const strings = t().chat;
     this.inputEl.setAttr("placeholder", strings.placeholder);
     this.newButton.setAttr("aria-label", strings.newButtonAria);
+    this.optionsButton.setAttr("aria-label", strings.optionsButtonAria);
     this.sendButton.setAttr("aria-label", strings.sendButtonAria);
     this.stopButton.setAttr("aria-label", strings.stopButtonAria);
     this.refreshComposerState();
@@ -156,6 +196,84 @@ export class ChatView extends ItemView {
     const effortName = strings.effortNames[this.plugin.settings.effort];
     this.effortLabelEl.setText(effortName);
     this.effortButton.setAttr("aria-label", strings.effortButtonAria(effortName));
+
+    this.contentEl.toggleClass("is-compact", this.plugin.settings.density === "compact");
+    this.applyChatZoom();
+    this.renderContextRow();
+  }
+
+  /** The active note, when it is a text file read_note can return. */
+  private activeNote(): TFile | null {
+    const file = this.app.workspace.getActiveFile();
+    return file && isNoteContextCandidate(file.extension) ? file : null;
+  }
+
+  /** Path of the note the next message will carry, or null when none goes along. */
+  private attachedNotePath(): string | null {
+    const file = this.activeNote();
+    if (!file) return null;
+    const override = this.noteOverride?.path === file.path ? this.noteOverride : null;
+    const attach = override ? override.attach : this.plugin.settings.includeActiveNote;
+    return attach ? file.path : null;
+  }
+
+  /**
+   * Draws the context row: a solid chip with × when the active note will be
+   * sent, a faint "+" chip to send it anyway when it won't, nothing when no
+   * text note is open.
+   */
+  private renderContextRow(): void {
+    if (!this.contextRowEl) return;
+    this.contextRowEl.empty();
+    const file = this.activeNote();
+    this.contextRowEl.toggle(file !== null);
+    if (!file) return;
+
+    const strings = t().chat;
+    const attached = this.attachedNotePath() !== null;
+    const chip = this.contextRowEl.createDiv({
+      cls: `claudian-mobile-note-chip${attached ? "" : " is-off"}`,
+      attr: { "aria-label": attached ? strings.noteChipAria(file.path) : `${strings.noteChipAdd}: ${file.path}` },
+    });
+    setIcon(chip.createSpan({ cls: "claudian-mobile-note-chip-icon" }), attached ? "file-text" : "plus");
+    chip.createSpan({ cls: "claudian-mobile-note-chip-name", text: noteDisplayName(file.path) });
+
+    if (attached) {
+      const remove = chip.createEl("button", {
+        cls: "claudian-mobile-note-chip-remove",
+        attr: { "aria-label": strings.noteChipRemoveAria },
+      });
+      setIcon(remove, "x");
+      remove.addEventListener("click", (evt) => {
+        evt.stopPropagation();
+        this.noteOverride = { path: file.path, attach: false };
+        this.renderContextRow();
+      });
+    } else {
+      chip.addEventListener("click", () => {
+        this.noteOverride = { path: file.path, attach: true };
+        this.renderContextRow();
+      });
+    }
+  }
+
+  /** Closes the options panel on Escape or a tap anywhere outside it. */
+  private registerOptionsDismissal(): void {
+    const close = () => {
+      this.optionsPanel.close();
+      this.optionsButton.removeClass("is-active");
+    };
+    this.registerDomEvent(document, "pointerdown", (evt: PointerEvent) => {
+      if (!this.optionsPanel.opened) return;
+      const target = evt.target as Node | null;
+      if (target && (this.optionsPanel.el.contains(target) || this.optionsButton.contains(target))) return;
+      // Dropdown option lists can render outside the panel; leave those alone.
+      if (target instanceof Element && target.closest(".menu, .suggestion-container, .modal-container")) return;
+      close();
+    });
+    this.registerDomEvent(this.contentEl, "keydown", (evt: KeyboardEvent) => {
+      if (evt.key === "Escape" && this.optionsPanel.opened) close();
+    });
   }
 
   /** Model ids offered by the chip: the configured list, plus whatever is active. */
@@ -215,6 +333,7 @@ export class ChatView extends ItemView {
    */
   async refreshLanguage(): Promise<void> {
     this.applyLanguage();
+    this.optionsPanel.refresh();
     if (this.isStreaming) return;
     this.messagesEl.empty();
     this.welcomeEl = null;
@@ -266,7 +385,7 @@ export class ChatView extends ItemView {
     this.registerDomEvent(this.messagesEl, "touchcancel", endPinch);
   }
 
-  private applyChatZoom(): void {
+  applyChatZoom(): void {
     const zoom = this.plugin.settings.chatZoom;
     this.messagesEl.style.setProperty("zoom", zoom === 1 ? "" : String(zoom));
   }
@@ -281,8 +400,17 @@ export class ChatView extends ItemView {
       const msg = this.messages[i];
 
       if (msg.role === "user") {
+        // A note-context block rides in front of the text it was sent with.
+        let notePath: string | null = null;
         for (const block of msg.content) {
-          if (block.type === "text") this.streamRenderer.renderUserMessage(block.text);
+          if (block.type !== "text") continue;
+          const path = parseNoteContext(block.text);
+          if (path !== null) {
+            notePath = path;
+            continue;
+          }
+          this.streamRenderer.renderUserMessage(block.text, notePath);
+          notePath = null;
         }
         continue;
       }
@@ -360,6 +488,13 @@ export class ChatView extends ItemView {
 
     this.inputEl.value = "";
     this.autoResize();
+    this.optionsPanel.close();
+    this.optionsButton.removeClass("is-active");
+
+    const notePath = this.attachedNotePath();
+    const blocks: ContentBlock[] = notePath ? [buildNoteContextBlock(notePath), { type: "text", text }] : [{ type: "text", text }];
+    this.noteOverride = null;
+    this.renderContextRow();
 
     // If the previous turn never got an assistant reply (e.g. it errored
     // out before completing), the last message is still role "user".
@@ -368,12 +503,12 @@ export class ChatView extends ItemView {
     // new text into that same trailing message instead of starting a new one.
     const lastMessage = this.messages[this.messages.length - 1];
     if (lastMessage?.role === "user") {
-      lastMessage.content.push({ type: "text", text });
+      lastMessage.content.push(...blocks);
     } else {
-      this.messages.push({ role: "user", content: [{ type: "text", text }] });
+      this.messages.push({ role: "user", content: blocks });
     }
     this.updateWelcome();
-    this.streamRenderer.renderUserMessage(text);
+    this.streamRenderer.renderUserMessage(text, notePath);
     await this.plugin.conversationStore.save(this.messages);
 
     this.setStreaming(true);
@@ -422,18 +557,4 @@ export class ChatView extends ItemView {
 /** "claude-haiku-4-5-20251001" -> "haiku-4-5": enough to tell the chips apart. */
 export function shortModelLabel(model: string): string {
   return model.replace(/^claude-/, "").replace(/-\d{8}$/, "");
-}
-
-const CHAT_ZOOM_MIN = 0.6;
-const CHAT_ZOOM_MAX = 2.5;
-
-/**
- * Clamps a persisted or in-gesture zoom factor; anything unusable (missing in
- * old data.json, hand-edited garbage) falls back to 1, and near-1 values snap
- * to exactly 1 so a sloppy pinch can still land back on the default size.
- */
-export function clampChatZoom(value: unknown): number {
-  if (typeof value !== "number" || !Number.isFinite(value)) return 1;
-  const clamped = Math.min(CHAT_ZOOM_MAX, Math.max(CHAT_ZOOM_MIN, value));
-  return Math.abs(clamped - 1) < 0.05 ? 1 : clamped;
 }

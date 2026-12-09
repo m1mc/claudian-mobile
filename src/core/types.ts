@@ -52,6 +52,11 @@ export type EffortLevel = "low" | "medium" | "high" | "xhigh" | "max";
 
 export const EFFORT_LEVELS: EffortLevel[] = ["low", "medium", "high", "xhigh", "max"];
 
+/** Spacing of the chat view: "compact" packs more onto a phone screen. */
+export type Density = "compact" | "comfortable";
+
+export const DENSITIES: Density[] = ["compact", "comfortable"];
+
 export interface AgentSettings {
   language: LanguageSetting;
   apiKey: string;
@@ -65,6 +70,10 @@ export interface AgentSettings {
   systemPrompt: string;
   /** Transcript zoom factor, adjusted by pinching the chat message list. */
   chatZoom: number;
+  /** Attach the active note's path (not its content) to each sent message. */
+  includeActiveNote: boolean;
+  /** Spacing of the chat view. */
+  density: Density;
   /** Feishu connection state; null until the user connects. */
   feishu: FeishuAuth | null;
   /** TikHub API key for the Douyin/Xiaohongshu tools; empty until set. */
