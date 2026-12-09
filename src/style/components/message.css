@@ -46,6 +46,12 @@ body.theme-light .claudian-mobile-message-user {
   word-break: break-word;
 }
 
+/* Rendered Markdown keeps the newlines between its block elements as text
+   nodes; under pre-wrap each would show as a blank line. */
+.claudian-mobile-message-text.is-markdown {
+  white-space: normal;
+}
+
 .claudian-mobile-message-text:empty {
   display: none;
 }

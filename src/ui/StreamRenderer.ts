@@ -86,6 +86,7 @@ export class StreamRenderer {
         for (const segment of segments) {
           if (segment.kind !== "text" || !segment.raw.trim()) continue;
           segment.el.empty();
+          segment.el.addClass("is-markdown");
           await MarkdownRenderer.render(this.app, segment.raw, segment.el, "", this.component);
         }
       },
