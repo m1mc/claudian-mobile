@@ -78,6 +78,7 @@ export const en: Strings = {
     maxTokensReached: (max) =>
       `The reply was cut off at the output limit (${max} tokens, thinking included). ` +
       `Send "continue", or raise the limit or lower the effort in the chat options.`,
+    resuming: (attempt, max) => `Connection lost; reconnecting and continuing (${attempt}/${max})…`,
     networkError: (detail) =>
       `The connection was lost (${detail}). iOS drops requests when the screen locks or Obsidian goes to ` +
       `the background; the server may also be unreachable. What arrived so far is kept; send again to continue.`,

@@ -77,6 +77,7 @@ export const zhCn: Strings = {
     maxIterationsReached: (max) => `已达到 ${max} 轮工具调用上限，已停止。`,
     maxTokensReached: (max) =>
       `回复达到输出上限（${max} tokens，含思考过程）被截断。可发送"继续"，或在聊天选项里调高上限、降低思考强度。`,
+    resuming: (attempt, max) => `连接中断，正在自动重连并续写（${attempt}/${max}）…`,
     networkError: (detail) =>
       `连接中断（${detail}）。iOS 在锁屏或 Obsidian 切到后台时会断开请求；也可能是服务器暂时无法访问。` +
       `已收到的内容已保留，重新发送即可继续。`,

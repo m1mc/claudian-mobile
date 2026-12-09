@@ -44,6 +44,11 @@ export class StreamRenderer {
     this.scrollToBottom();
   }
 
+  renderNotice(message: string): void {
+    this.containerEl.createDiv({ cls: "claudian-mobile-message claudian-mobile-message-notice", text: message });
+    this.scrollToBottom();
+  }
+
   beginAssistantTurn(): AssistantTurnHandle {
     const bubble = this.containerEl.createDiv({ cls: "claudian-mobile-message claudian-mobile-message-assistant" });
     const segments: Segment[] = [];

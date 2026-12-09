@@ -92,6 +92,7 @@ export interface Strings {
     maxIterationsReached: (max: number) => string;
     maxTokensReached: (max: number) => string;
     networkError: (detail: string) => string;
+    resuming: (attempt: number, max: number) => string;
   };
   api: {
     /** `detail` may be empty when the endpoint returned no usable body. */

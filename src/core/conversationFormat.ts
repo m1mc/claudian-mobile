@@ -1,4 +1,4 @@
-import { parseNoteContext } from "./noteContext";
+import { isResumeBlock, parseNoteContext } from "./noteContext";
 import type { ConversationMessage } from "./types";
 
 /** One saved conversation: what a history note holds. */
@@ -37,7 +37,7 @@ export function conversationTitle(messages: ConversationMessage[]): string {
   for (const msg of messages) {
     if (msg.role !== "user") continue;
     for (const block of msg.content) {
-      if (block.type !== "text" || parseNoteContext(block.text) !== null) continue;
+      if (block.type !== "text" || parseNoteContext(block.text) !== null || isResumeBlock(block.text)) continue;
       const line = block.text.trim().split("\n")[0].trim();
       if (!line) continue;
       return line.length > TITLE_MAX ? `${line.slice(0, TITLE_MAX - 1)}…` : line;
@@ -83,7 +83,7 @@ export function serializeConversation(record: ConversationRecord): string {
       const texts: string[] = [];
       let notePath: string | null = null;
       for (const block of msg.content) {
-        if (block.type !== "text") continue;
+        if (block.type !== "text" || isResumeBlock(block.text)) continue;
         const path = parseNoteContext(block.text);
         if (path !== null) notePath = path;
         else texts.push(block.text);

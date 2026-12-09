@@ -34,6 +34,13 @@ body.theme-light .claudian-mobile-message-user {
   color: var(--text-error);
 }
 
+.claudian-mobile-message-notice {
+  align-self: stretch;
+  padding-block: var(--size-2-2);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
 .claudian-mobile-message-text {
   white-space: pre-wrap;
   word-break: break-word;

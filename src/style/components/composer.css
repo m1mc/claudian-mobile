@@ -22,8 +22,9 @@
 
 .claudian-mobile-view textarea.claudian-mobile-input {
   width: 100%;
-  /* Three lines to start with; grows with the text up to 40% of the screen. */
-  min-height: calc(4.2em + 2 * var(--size-4-2));
+  /* One line at rest; three while focused or holding text; grows with the
+     text up to 40% of the screen. */
+  min-height: calc(1.4em + 2 * var(--size-4-2));
   max-height: 40vh;
   resize: none;
   border: none;
@@ -34,6 +35,10 @@
   font-family: inherit;
   font-size: var(--font-ui-medium);
   line-height: 1.4;
+}
+
+.claudian-mobile-view textarea.claudian-mobile-input:is(:focus, :not(:placeholder-shown)) {
+  min-height: calc(4.2em + 2 * var(--size-4-2));
 }
 
 .claudian-mobile-view textarea.claudian-mobile-input:hover,

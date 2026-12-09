@@ -2,7 +2,13 @@ import { ItemView, Menu, Notice, Platform, setIcon, TFile, WorkspaceLeaf } from 
 
 import { runAgentLoop } from "@/core/AgentLoop";
 import { conversationTitle, localTimestamp, newConversationId, sanitizeFileName } from "@/core/conversationFormat";
-import { buildNoteContextBlock, isNoteContextCandidate, noteDisplayName, parseNoteContext } from "@/core/noteContext";
+import {
+  buildNoteContextBlock,
+  isNoteContextCandidate,
+  isResumeBlock,
+  noteDisplayName,
+  parseNoteContext,
+} from "@/core/noteContext";
 import { frontmatterOf, stripFrontmatter } from "@/core/systemPrompt";
 import { clampChatZoom } from "@/core/settingsModel";
 import type { ContentBlock, ConversationMessage } from "@/core/types";
@@ -118,9 +124,12 @@ export class ChatView extends ItemView {
     this.contextRowEl = wrapper.createDiv({ cls: "claudian-mobile-context-row" });
     this.inputEl = wrapper.createEl("textarea", {
       cls: "claudian-mobile-input",
-      attr: { rows: "3" },
+      attr: { rows: "1" },
     });
     this.inputEl.addEventListener("input", () => this.autoResize());
+    // The resting height differs from the focused one (see composer.css).
+    this.inputEl.addEventListener("focus", () => this.autoResize());
+    this.inputEl.addEventListener("blur", () => this.autoResize());
     this.inputEl.addEventListener("keydown", (evt) => {
       if (evt.key === "Enter" && !evt.shiftKey && !Platform.isMobile) {
         evt.preventDefault();
@@ -559,7 +568,7 @@ export class ChatView extends ItemView {
         // A note-context block rides in front of the text it was sent with.
         let notePath: string | null = null;
         for (const block of msg.content) {
-          if (block.type !== "text") continue;
+          if (block.type !== "text" || isResumeBlock(block.text)) continue;
           const path = parseNoteContext(block.text);
           if (path !== null) {
             notePath = path;
@@ -688,6 +697,9 @@ export class ChatView extends ItemView {
             break;
           case "error":
             this.streamRenderer.renderError(event.message);
+            break;
+          case "notice":
+            this.streamRenderer.renderNotice(event.message);
             break;
           default:
             break;

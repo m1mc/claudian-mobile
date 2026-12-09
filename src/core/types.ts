@@ -177,4 +177,6 @@ export type AgentEvent =
   | { type: "tool_result"; id: string; result: ToolExecutionResult }
   | { type: "turn_complete"; message: ConversationMessage }
   | { type: "done"; messages: ConversationMessage[] }
-  | { type: "error"; message: string };
+  | { type: "error"; message: string }
+  /** Informational status line, e.g. an automatic retry after a dropped connection. */
+  | { type: "notice"; message: string };

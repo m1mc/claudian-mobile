@@ -192,14 +192,67 @@ describe("runAgentLoop", () => {
         yield { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } } as StreamEvent;
         yield { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "Half" } } as StreamEvent;
         throw new TypeError("Load failed");
+      })
+      // Both automatic resumes fail too, so the drop is finally reported.
+      .mockImplementationOnce(async function* () {
+        yield* [];
+        throw new TypeError("Load failed");
+      })
+      .mockImplementationOnce(async function* () {
+        yield* [];
+        throw new TypeError("Load failed");
       });
     const events = await collect(
       runAgentLoop([{ role: "user", content: [{ type: "text", text: "Q" }] }], tools, settings, new AbortController().signal),
     );
     const done = events.find((e) => e.type === "done");
-    expect(done?.type === "done" && done.messages.map((m) => m.role)).toEqual(["user", "assistant", "user", "assistant"]);
+    expect(done?.type === "done" && done.messages.map((m) => m.role)).toEqual(["user", "assistant", "user", "assistant", "user"]);
+    expect(events.filter((e) => e.type === "notice")).toHaveLength(2);
     const error = events.find((e) => e.type === "error");
     expect(error?.type === "error" && error.message).toMatch(/Load failed/);
     expect(error?.type === "error" && error.message.length).toBeGreaterThan("Load failed".length + 10);
+  });
+
+  it("reconnects after a dropped connection and continues the cut-off reply", async () => {
+    mockedStreamMessage
+      .mockImplementationOnce(async function* () {
+        yield { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } } as StreamEvent;
+        yield { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "First half" } } as StreamEvent;
+        throw new TypeError("Load failed");
+      })
+      .mockImplementationOnce(() =>
+        eventsOf([
+          { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
+          { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: " second half." } },
+          { type: "message_delta", delta: { stop_reason: "end_turn" } },
+        ]),
+      );
+    const events = await collect(
+      runAgentLoop([{ role: "user", content: [{ type: "text", text: "Q" }] }], new Map(), settings, new AbortController().signal),
+    );
+    expect(events.some((e) => e.type === "error")).toBe(false);
+    expect(events.filter((e) => e.type === "notice")).toHaveLength(1);
+    const done = events.find((e) => e.type === "done");
+    const messages = done?.type === "done" ? done.messages : [];
+    expect(messages.map((m) => m.role)).toEqual(["user", "assistant", "user", "assistant"]);
+    const resume = messages[2].content[0];
+    expect(resume.type === "text" && resume.text.startsWith("<connection_resumed/>")).toBe(true);
+    // The retried request carried the partial reply and the hidden resume message.
+    // (the loop keeps one array, so the call's list has since grown by the final reply).
+    expect(mockedStreamMessage.mock.calls[1][0].messages.slice(0, 3)).toEqual(messages.slice(0, 3));
+  });
+
+  it("does not retry after Stop", async () => {
+    const controller = new AbortController();
+    mockedStreamMessage.mockImplementationOnce(async function* () {
+      yield* [];
+      controller.abort();
+      throw new TypeError("Load failed");
+    });
+    const events = await collect(
+      runAgentLoop([{ role: "user", content: [{ type: "text", text: "Q" }] }], new Map(), settings, controller.signal),
+    );
+    expect(mockedStreamMessage).toHaveBeenCalledTimes(1);
+    expect(events.some((e) => e.type === "notice" || e.type === "error")).toBe(false);
   });
 });

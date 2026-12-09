@@ -1,6 +1,7 @@
 import { t } from "@/i18n";
 
 import { AUTO_MAX_TOKENS, streamMessage } from "./AnthropicClient";
+import { buildResumeBlock } from "./noteContext";
 import type {
   AgentEvent,
   AgentSettings,
@@ -11,6 +12,9 @@ import type {
 } from "./types";
 
 const MAX_TOOL_RESULT_CHARS = 20_000;
+/** Automatic reconnects per send after a dropped connection. */
+export const MAX_AUTO_RESUMES = 2;
+const RESUME_DELAY_MS = 1500;
 
 interface PendingBlock {
   index: number;
@@ -36,6 +40,7 @@ export async function* runAgentLoop(
   const messages: ConversationMessage[] = [...history];
   const toolDefinitions = Array.from(tools.values()).map((t) => t.definition);
 
+  let resumes = 0;
   for (let iteration = 0; iteration < settings.maxIterations; iteration++) {
     if (signal.aborted) return;
 
@@ -123,6 +128,18 @@ export async function* runAgentLoop(
         const message: ConversationMessage = { role: "assistant", content: partial };
         messages.push(message);
         yield { type: "turn_complete", message };
+      }
+      // A dropped connection (not Stop, not an API error) is retried on its
+      // own: the same request again if nothing arrived, otherwise a hidden
+      // "continue" so the reply picks up where it was cut off.
+      if (!signal.aborted && isNetworkError(err) && resumes < MAX_AUTO_RESUMES) {
+        resumes++;
+        if (partial.length > 0) messages.push({ role: "user", content: [buildResumeBlock()] });
+        yield { type: "notice", message: t().agent.resuming(resumes, MAX_AUTO_RESUMES) };
+        if (await delay(RESUME_DELAY_MS, signal)) {
+          iteration--; // a retry is not another tool round
+          continue;
+        }
       }
       if (!signal.aborted) yield { type: "error", message: describeError(err) };
       yield { type: "done", messages };
@@ -218,8 +235,28 @@ function salvageText(blocks: Map<number, PendingBlock>): ContentBlock[] {
  */
 export function describeError(err: unknown): string {
   const message = err instanceof Error ? err.message : String(err);
-  if (/^(Load failed|Failed to fetch|NetworkError\b)/i.test(message)) return t().agent.networkError(message);
-  return message;
+  return isNetworkError(err) ? t().agent.networkError(message) : message;
+}
+
+function isNetworkError(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err);
+  return /^(Load failed|Failed to fetch|NetworkError\b|network connection was lost)/i.test(message);
+}
+
+/** Resolves true after `ms`, or false as soon as `signal` aborts. */
+function delay(ms: number, signal: AbortSignal): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (signal.aborted) return resolve(false);
+    const timer = window.setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve(true);
+    }, ms);
+    const onAbort = () => {
+      window.clearTimeout(timer);
+      resolve(false);
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
 }
 
 function parseToolInput(partialJson: string): unknown {

@@ -48,3 +48,23 @@ function escapeAttribute(value: string): string {
 function unescapeAttribute(value: string): string {
   return value.replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 }
+
+const RESUME_TAG = "<connection_resumed/>";
+
+/**
+ * Hidden follow-up sent after a dropped connection so the model picks up
+ * where the cut-off reply stopped. It is part of the conversation the model
+ * sees but never shown as a user message.
+ */
+export function buildResumeBlock(): TextBlock {
+  return {
+    type: "text",
+    text:
+      `${RESUME_TAG}\nThe connection dropped mid-reply. Continue exactly where your previous message ` +
+      "stopped, without repeating or summarizing what you already wrote.",
+  };
+}
+
+export function isResumeBlock(text: string): boolean {
+  return text.startsWith(RESUME_TAG);
+}

@@ -7,7 +7,7 @@ import {
   serializeConversation,
 } from "@/core/conversationFormat";
 import type { ConversationRecord } from "@/core/conversationFormat";
-import { buildNoteContextBlock } from "@/core/noteContext";
+import { buildNoteContextBlock, buildResumeBlock } from "@/core/noteContext";
 import type { ConversationMessage } from "@/core/types";
 
 const messages: ConversationMessage[] = [
@@ -65,6 +65,21 @@ describe("conversation notes", () => {
     const text = serializeConversation({ ...record(), title: 'a: "b"' });
     expect(text).toContain('title: "a: \\"b\\""');
     expect(parseConversation(text)?.title).toBe('a: "b"');
+  });
+});
+
+describe("resume messages", () => {
+  it("leaves hidden resume messages out of the transcript and title", () => {
+    const withResume: ConversationMessage[] = [
+      { role: "user", content: [{ type: "text", text: "Question" }] },
+      { role: "assistant", content: [{ type: "text", text: "Part one" }] },
+      { role: "user", content: [buildResumeBlock()] },
+      { role: "assistant", content: [{ type: "text", text: "part two" }] },
+    ];
+    const text = serializeConversation({ ...record(), messages: withResume }).split("\n%%\n")[0];
+    expect(text.split("### You").length - 1).toBe(1);
+    expect(text).not.toContain("connection_resumed");
+    expect(conversationTitle([withResume[2], withResume[0]])).toBe("Question");
   });
 });
 
