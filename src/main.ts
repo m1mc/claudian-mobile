@@ -1,10 +1,18 @@
-import { Plugin, WorkspaceLeaf } from "obsidian";
+import { Plugin, TFile, WorkspaceLeaf } from "obsidian";
 
 import type { AgentSettings, RegisteredTool } from "@/core/types";
 import { clampChatZoom } from "@/core/settingsModel";
+import {
+  composeSystemPrompt,
+  DEFAULT_CONVERSATION_FOLDER,
+  DEFAULT_PROMPT_FOLDER,
+  normalizeFolder,
+  stripFrontmatter,
+} from "@/core/systemPrompt";
 import { DENSITIES, EFFORT_LEVELS } from "@/core/types";
 import { FeishuService } from "@/feishu/FeishuService";
 import { setLanguage, t } from "@/i18n";
+import { ConversationHistory } from "@/store/ConversationHistory";
 import { ConversationStore } from "@/store/ConversationStore";
 import { createToolRegistry } from "@/tools";
 import { ChatView, VIEW_TYPE_CHAT } from "@/ui/ChatView";
@@ -14,6 +22,7 @@ export default class ClaudianMobilePlugin extends Plugin {
   settings: AgentSettings = DEFAULT_SETTINGS;
   tools!: Map<string, RegisteredTool>;
   conversationStore!: ConversationStore;
+  history!: ConversationHistory;
   feishu!: FeishuService;
   private ribbonIconEl: HTMLElement | null = null;
 
@@ -40,6 +49,12 @@ export default class ClaudianMobilePlugin extends Plugin {
       }),
     );
     this.conversationStore = new ConversationStore(this, () => this.settings);
+    this.history = new ConversationHistory(
+      this.app.vault,
+      () => this.settings.conversationFolder,
+      // Honors the user's "deleted files" preference (system trash, .trash, or delete).
+      (file) => this.app.fileManager.trashFile(file),
+    );
 
     this.registerView(VIEW_TYPE_CHAT, (leaf: WorkspaceLeaf) => new ChatView(leaf, this));
 
@@ -88,6 +103,32 @@ export default class ClaudianMobilePlugin extends Plugin {
     setting?.openTabById?.(this.manifest.id);
   }
 
+  /** Prompt notes in the prompt folder, sorted by name. */
+  listPromptNotes(): TFile[] {
+    const prefix = `${this.settings.promptFolder}/`;
+    return this.app.vault
+      .getMarkdownFiles()
+      .filter((file) => file.path.startsWith(prefix))
+      .sort((a, b) => a.basename.localeCompare(b.basename));
+  }
+
+  /**
+   * The system prompt for the next request: the chosen prompt note (or the
+   * built-in text when none is chosen or the note is gone), plus the vault
+   * instructions file when one is set and exists.
+   */
+  async resolveSystemPrompt(): Promise<string> {
+    const { vault } = this.app;
+    let base = this.settings.systemPrompt;
+    const source = this.settings.systemPromptSource ? vault.getAbstractFileByPath(this.settings.systemPromptSource) : null;
+    if (source instanceof TFile) base = stripFrontmatter(await vault.cachedRead(source));
+
+    const path = this.settings.instructionsFile;
+    const file = path ? vault.getAbstractFileByPath(path) : null;
+    const instructions = file instanceof TFile ? { path: file.path, content: await vault.cachedRead(file) } : null;
+    return composeSystemPrompt(base, instructions);
+  }
+
   onunload(): void {
     // Views are torn down by Obsidian; ChatView.onClose() aborts any in-flight request.
   }
@@ -124,6 +165,14 @@ export default class ClaudianMobilePlugin extends Plugin {
     if (!DENSITIES.includes(this.settings.density)) {
       this.settings.density = DEFAULT_SETTINGS.density;
     }
+    for (const key of ["systemPromptSource", "instructionsFile"] as const) {
+      if (typeof this.settings[key] !== "string") this.settings[key] = "";
+    }
+    this.settings.promptFolder = normalizeFolder(String(this.settings.promptFolder ?? ""), DEFAULT_PROMPT_FOLDER);
+    this.settings.conversationFolder = normalizeFolder(
+      String(this.settings.conversationFolder ?? ""),
+      DEFAULT_CONVERSATION_FOLDER,
+    );
     // A hand-edited data.json can hold a malformed feishu block; treat it
     // as disconnected rather than letting bad shapes reach the OAuth layer.
     const feishu = this.settings.feishu;

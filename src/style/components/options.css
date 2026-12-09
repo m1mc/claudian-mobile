@@ -159,3 +159,64 @@
   color: var(--cm-brand);
   background: rgba(var(--cm-brand-rgb), 0.12);
 }
+
+/* Prompt row: picker plus Edit / New on one line. */
+.claudian-mobile-options-prompt {
+  gap: var(--size-2-2);
+  align-items: center;
+}
+
+.claudian-mobile-options-prompt select {
+  flex: 1 1 auto;
+  max-width: none;
+}
+
+.claudian-mobile-options-prompt button {
+  flex: 0 0 auto;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 var(--size-4-2);
+  font-size: var(--font-ui-smaller);
+}
+
+/* History list. */
+.claudian-mobile-history-item {
+  display: flex;
+  align-items: center;
+  gap: var(--size-2-2);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.claudian-mobile-history-item:last-child {
+  border-bottom: none;
+}
+
+.claudian-mobile-history-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: var(--size-2-3) 0;
+  cursor: pointer;
+}
+
+.claudian-mobile-history-item.is-current .claudian-mobile-history-title {
+  color: var(--cm-brand);
+}
+
+.claudian-mobile-history-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-ui-small);
+}
+
+.claudian-mobile-history-date {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+
+.claudian-mobile-history-empty {
+  padding: var(--size-4-3) 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  text-align: center;
+}

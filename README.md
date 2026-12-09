@@ -17,6 +17,8 @@ A minimal AI writing and knowledge agent for your Obsidian vault. It calls the A
 - The composer's options button opens a panel with every chat setting (model, reasoning effort, current-note attachment, layout, text size, output and tool-loop limits, endpoint, key, system prompt, language).
 - The open note can ride along with each message as a chip above the input. Only its vault path is sent; the model reads the note with `read_note` when the request needs it. Tap × on the chip to leave it out of one message, or turn the default off in the options.
 - Compact (default) and comfortable layouts.
+- Conversation history: each conversation is saved after every reply as a Markdown note (default folder `claudian/conversations`), with a readable transcript and the exact message list in a hidden comment. The history button lists them; tap one to continue it, or delete it to the trash. Starting a new conversation no longer discards the old one.
+- System prompts: keep any number of prompts as notes in a folder (default `claudian/system-prompts`), pick one from the chat options, and view or edit it (or the built-in prompt) in a full-screen editor. A vault instructions file such as `AGENTS.md` can be appended to every prompt; it is off by default.
 - Interface available in English and Simplified Chinese; by default it follows Obsidian's own language.
 - All paths are normalized and confined to the vault; the plugin cannot read or write outside it.
 - Works with any endpoint that implements the Anthropic `/v1/messages` streaming API, so you can point it at a proxy or a compatible third-party gateway.
@@ -28,6 +30,7 @@ This plugin requires an account with a third-party AI provider:
 - By default it sends your prompts, and the content of the notes the agent reads or edits, to the **Anthropic API** (`https://api.anthropic.com`) using an API key you supply. See Anthropic's [privacy policy](https://www.anthropic.com/legal/privacy) and [terms](https://www.anthropic.com/legal/consumer-terms).
 - If you change **Base URL** in the settings, requests go to that endpoint instead. Whatever you point it at receives the same data.
 - No other network requests are made. There is no telemetry.
+- Saved conversations are ordinary notes in your vault, so they travel with whatever syncs it. Exclude the history folder (and this plugin's `data.json`) from Git or other sync if you don't want them shared.
 - Usage of the API is billed to your own account by your provider.
 
 Your API key is stored in plaintext in `.obsidian/plugins/claudian-mobile/data.json` inside your vault. If your vault is synced or shared, the key travels with it — use a key you are comfortable having on every device that syncs the vault.
@@ -58,7 +61,7 @@ Install [BRAT](https://github.com/TfTHacker/obsidian42-brat) and add the beta pl
 
 ### This fork
 
-This is a fork of [Charlesxiaomi/claudian-mobile](https://github.com/Charlesxiaomi/claudian-mobile) that adds the options panel, the current-note chip and the compact layout. To use it with BRAT, add the beta plugin `m1mc/claudian-mobile` instead. It keeps the plugin id `claudian-mobile`, so it replaces the upstream install and keeps its settings and conversation.
+This is a fork of [Charlesxiaomi/claudian-mobile](https://github.com/Charlesxiaomi/claudian-mobile) that adds the options panel, the current-note chip, the compact layout, conversation history and the system prompt library. To use it with BRAT, add the beta plugin `m1mc/claudian-mobile` instead. It keeps the plugin id `claudian-mobile`, so it replaces the upstream install and keeps its settings and conversation.
 
 ## Development
 

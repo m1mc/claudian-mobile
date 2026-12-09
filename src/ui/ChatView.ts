@@ -1,15 +1,22 @@
 import { ItemView, Menu, Notice, Platform, setIcon, TFile, WorkspaceLeaf } from "obsidian";
 
 import { runAgentLoop } from "@/core/AgentLoop";
+import { conversationTitle, localTimestamp, newConversationId, sanitizeFileName } from "@/core/conversationFormat";
 import { buildNoteContextBlock, isNoteContextCandidate, noteDisplayName, parseNoteContext } from "@/core/noteContext";
+import { frontmatterOf, stripFrontmatter } from "@/core/systemPrompt";
 import { clampChatZoom } from "@/core/settingsModel";
 import type { ContentBlock, ConversationMessage } from "@/core/types";
 import { EFFORT_LEVELS } from "@/core/types";
 import { t } from "@/i18n";
 import type ClaudianMobilePlugin from "@/main";
+import type { ConversationSummary } from "@/store/ConversationHistory";
+import { ensureFolder, uniqueNotePath } from "@/store/vaultFolders";
 
 import { confirmAction } from "./ConfirmModal";
+import { HistoryPanel } from "./HistoryPanel";
 import { OptionsPanel } from "./OptionsPanel";
+import { PromptEditorModal } from "./PromptEditorModal";
+import { DEFAULT_SYSTEM_PROMPT } from "./SettingsTab";
 import { StreamRenderer } from "./StreamRenderer";
 
 export const VIEW_TYPE_CHAT = "claudian-mobile-chat";
@@ -33,6 +40,8 @@ export class ChatView extends ItemView {
   private effortLabelEl!: HTMLElement;
   private optionsButton!: HTMLButtonElement;
   private optionsPanel!: OptionsPanel;
+  private historyButton!: HTMLButtonElement;
+  private historyPanel!: HistoryPanel;
   private contextRowEl!: HTMLElement;
   private sendButton!: HTMLButtonElement;
   private stopButton!: HTMLButtonElement;
@@ -93,6 +102,16 @@ export class ChatView extends ItemView {
       applyChatZoom: () => this.applyChatZoom(),
       onLanguageChanged: () => this.plugin.onLanguageChanged(),
       openSettingsTab: () => this.plugin.openSettingsTab(),
+      promptChoices: () => this.promptChoices(),
+      editPrompt: () => void this.editPrompt(),
+      createPrompt: () => this.createPrompt(),
+    });
+    this.historyPanel = new HistoryPanel(composer, {
+      list: () => this.plugin.history.list(),
+      currentPath: () => this.plugin.conversationStore.getCurrent()?.path ?? null,
+      open: (path) => this.openFromHistory(path),
+      remove: (summary) => this.removeFromHistory(summary),
+      onClosed: () => this.historyButton.removeClass("is-active"),
     });
     const wrapper = composer.createDiv({ cls: "claudian-mobile-input-wrapper" });
     // Copilot-style context row: the note that will ride along with the next message.
@@ -114,6 +133,17 @@ export class ChatView extends ItemView {
     this.newButton = toolbar.createEl("button", { cls: "claudian-mobile-icon-button" });
     setIcon(this.newButton, "square-pen");
     this.newButton.addEventListener("click", () => void this.handleNewConversation());
+    this.historyButton = toolbar.createEl("button", { cls: "claudian-mobile-icon-button" });
+    setIcon(this.historyButton, "history");
+    this.historyButton.addEventListener("click", () => {
+      if (this.historyPanel.opened) {
+        this.historyPanel.close();
+        return;
+      }
+      this.closeOptions();
+      this.historyButton.addClass("is-active");
+      void this.historyPanel.open();
+    });
     this.modelButton = toolbar.createEl("button", { cls: "claudian-mobile-chip-button" });
     this.modelLabelEl = this.modelButton.createSpan({ cls: "claudian-mobile-chip-label" });
     setIcon(this.modelButton.createSpan({ cls: "claudian-mobile-chip-chevron" }), "chevron-down");
@@ -125,6 +155,7 @@ export class ChatView extends ItemView {
     this.optionsButton = toolbar.createEl("button", { cls: "claudian-mobile-icon-button" });
     setIcon(this.optionsButton, "sliders-horizontal");
     this.optionsButton.addEventListener("click", () => {
+      this.historyPanel.close();
       this.optionsPanel.toggle();
       this.optionsButton.toggleClass("is-active", this.optionsPanel.opened);
     });
@@ -158,6 +189,7 @@ export class ChatView extends ItemView {
     const strings = t().chat;
     this.inputEl.setAttr("placeholder", strings.placeholder);
     this.newButton.setAttr("aria-label", strings.newButtonAria);
+    this.historyButton.setAttr("aria-label", strings.historyButtonAria);
     this.optionsButton.setAttr("aria-label", strings.optionsButtonAria);
     this.sendButton.setAttr("aria-label", strings.sendButtonAria);
     this.stopButton.setAttr("aria-label", strings.stopButtonAria);
@@ -257,23 +289,145 @@ export class ChatView extends ItemView {
     }
   }
 
-  /** Closes the options panel on Escape or a tap anywhere outside it. */
+  private closeOptions(): void {
+    this.optionsPanel.close();
+    this.optionsButton.removeClass("is-active");
+  }
+
+  /** Closes the options or history popover on Escape or a tap anywhere outside it. */
   private registerOptionsDismissal(): void {
-    const close = () => {
-      this.optionsPanel.close();
-      this.optionsButton.removeClass("is-active");
-    };
+    const inside = (target: Node, panel: HTMLElement, button: HTMLElement) => panel.contains(target) || button.contains(target);
     this.registerDomEvent(document, "pointerdown", (evt: PointerEvent) => {
-      if (!this.optionsPanel.opened) return;
       const target = evt.target as Node | null;
-      if (target && (this.optionsPanel.el.contains(target) || this.optionsButton.contains(target))) return;
-      // Dropdown option lists can render outside the panel; leave those alone.
-      if (target instanceof Element && target.closest(".menu, .suggestion-container, .modal-container")) return;
-      close();
+      if (!target) return;
+      // Dropdown option lists and confirm dialogs render outside the panels; leave those alone.
+      if (target.instanceOf(Element) && target.closest(".menu, .suggestion-container, .modal-container")) return;
+      if (this.optionsPanel.opened && !inside(target, this.optionsPanel.el, this.optionsButton)) this.closeOptions();
+      if (this.historyPanel.opened && !inside(target, this.historyPanel.el, this.historyButton)) this.historyPanel.close();
     });
     this.registerDomEvent(this.contentEl, "keydown", (evt: KeyboardEvent) => {
-      if (evt.key === "Escape" && this.optionsPanel.opened) close();
+      if (evt.key !== "Escape") return;
+      this.closeOptions();
+      this.historyPanel.close();
     });
+  }
+
+  /** Prompt picker entries: the built-in text, then every note in the prompt folder. */
+  private promptChoices(): { value: string; label: string }[] {
+    const choices = [{ value: "", label: t().prompt.builtIn }];
+    for (const file of this.plugin.listPromptNotes()) choices.push({ value: file.path, label: file.basename });
+    const source = this.plugin.settings.systemPromptSource;
+    // A chosen note outside the folder (or since moved) still shows, by path.
+    if (source && !choices.some((c) => c.value === source)) choices.push({ value: source, label: source });
+    return choices;
+  }
+
+  /** Opens the editor on the prompt in use: its note, or the built-in text. */
+  private async editPrompt(): Promise<void> {
+    const settings = this.plugin.settings;
+    const { vault } = this.app;
+    const file = settings.systemPromptSource ? vault.getAbstractFileByPath(settings.systemPromptSource) : null;
+    if (file instanceof TFile) {
+      const original = await vault.read(file);
+      new PromptEditorModal(this.app, {
+        title: t().prompt.editorTitle(file.basename),
+        content: stripFrontmatter(original),
+        onSave: async (content) => {
+          // Keep the note's frontmatter (e.g. one copied from another plugin) as it was.
+          await vault.modify(file, `${frontmatterOf(original)}${content.trim()}\n`);
+        },
+      }).open();
+      return;
+    }
+    new PromptEditorModal(this.app, {
+      title: t().prompt.editorTitle(t().prompt.builtIn),
+      content: settings.systemPrompt,
+      defaultContent: DEFAULT_SYSTEM_PROMPT,
+      onSave: async (content) => {
+        settings.systemPrompt = content;
+        await this.plugin.saveSettings();
+      },
+    }).open();
+  }
+
+  /** Opens the editor on a new prompt note, seeded with the built-in text, and selects it on save. */
+  private createPrompt(): void {
+    const settings = this.plugin.settings;
+    const { vault } = this.app;
+    new PromptEditorModal(this.app, {
+      title: t().prompt.newTitle,
+      name: "",
+      content: settings.systemPrompt,
+      onSave: async (content, name) => {
+        const folder = settings.promptFolder;
+        await ensureFolder(vault, folder);
+        const path = uniqueNotePath(vault, folder, sanitizeFileName(name) || "Prompt");
+        await vault.create(path, `${content.trim()}\n`);
+        settings.systemPromptSource = path;
+        await this.plugin.saveSettings();
+      },
+    }).open();
+  }
+
+  /**
+   * Writes the active conversation to its history note, creating the note on
+   * the first save. A failure is reported but never interrupts the chat.
+   */
+  private async saveToHistory(): Promise<void> {
+    if (this.messages.length === 0) return;
+    const store = this.plugin.conversationStore;
+    const current = store.getCurrent() ?? { id: newConversationId(), path: null, created: localTimestamp() };
+    try {
+      const path = await this.plugin.history.save(
+        {
+          id: current.id,
+          title: conversationTitle(this.messages),
+          created: current.created,
+          updated: localTimestamp(),
+          model: this.plugin.settings.model,
+          messages: this.messages,
+        },
+        current.path,
+      );
+      await store.setCurrent({ ...current, path });
+    } catch (err) {
+      new Notice(t().history.saveFailed(err instanceof Error ? err.message : String(err)));
+    }
+  }
+
+  private async openFromHistory(path: string): Promise<void> {
+    if (this.isStreaming) return;
+    const record = await this.plugin.history.load(path);
+    if (!record) {
+      new Notice(t().history.loadFailed);
+      return;
+    }
+    this.messages = record.messages;
+    await this.plugin.conversationStore.replace(record.messages, { id: record.id, path, created: record.created });
+    await this.rerenderTranscript();
+  }
+
+  private async removeFromHistory(summary: ConversationSummary): Promise<boolean> {
+    const strings = t().history;
+    const confirmed = await confirmAction(this.app, {
+      title: strings.confirmDeleteTitle,
+      message: strings.confirmDeleteMessage(summary.title || strings.untitled),
+      confirmText: strings.confirmDeleteAction,
+    });
+    if (!confirmed) return false;
+    await this.plugin.history.remove(summary.path);
+    // Deleting the open conversation leaves an empty one in its place.
+    if (summary.path === this.plugin.conversationStore.getCurrent()?.path && !this.isStreaming) {
+      await this.startEmptyConversation();
+    }
+    return true;
+  }
+
+  private async rerenderTranscript(): Promise<void> {
+    this.messagesEl.empty();
+    this.welcomeEl = null;
+    await this.renderHistory();
+    this.updateWelcome();
   }
 
   /** Model ids offered by the chip: the configured list, plus whatever is active. */
@@ -442,6 +596,7 @@ export class ChatView extends ItemView {
     this.sendButton.toggle(!streaming);
     this.stopButton.toggle(streaming);
     this.newButton.disabled = streaming;
+    this.historyButton.disabled = streaming;
     // The in-flight request already carries the old model/effort; block the
     // chips so a mid-stream switch can't look like it applied to this turn.
     this.modelButton.disabled = streaming;
@@ -450,31 +605,24 @@ export class ChatView extends ItemView {
   }
 
   /**
-   * Clears the conversation and starts fresh. Blocked mid-stream so an
-   * in-flight turn can't write its "done" messages back over the cleared
-   * state, and confirmed first because the reset also wipes the persisted
-   * copy in the plugin data store.
+   * Starts a fresh conversation. The current one is already in its history
+   * note (saved after every turn), so nothing is lost and no confirmation is
+   * needed. Blocked mid-stream so an in-flight turn can't write its "done"
+   * messages back over the new state.
    */
   private async handleNewConversation(): Promise<void> {
     if (this.isStreaming) return;
-
-    if (this.messages.length > 0) {
-      const confirmed = await confirmAction(this.app, {
-        title: t().chat.confirmNewTitle,
-        message: t().chat.confirmNewMessage,
-        confirmText: t().chat.confirmNewAction,
-      });
-      if (!confirmed) return;
-    }
-
-    this.messages = [];
-    await this.plugin.conversationStore.clear();
-    this.messagesEl.empty();
-    this.welcomeEl = null;
-    this.updateWelcome();
+    await this.saveToHistory();
+    await this.startEmptyConversation();
     this.inputEl.value = "";
     this.autoResize();
     this.inputEl.focus();
+  }
+
+  private async startEmptyConversation(): Promise<void> {
+    this.messages = [];
+    await this.plugin.conversationStore.clear();
+    await this.rerenderTranscript();
   }
 
   private async handleSend(): Promise<void> {
@@ -516,12 +664,9 @@ export class ChatView extends ItemView {
     const handle = this.streamRenderer.beginAssistantTurn();
 
     try {
-      for await (const event of runAgentLoop(
-        this.messages,
-        this.plugin.tools,
-        this.plugin.settings,
-        this.abortController.signal,
-      )) {
+      // The prompt note and instructions file are re-read per send, so edits apply at once.
+      const settings = { ...this.plugin.settings, systemPrompt: await this.plugin.resolveSystemPrompt() };
+      for await (const event of runAgentLoop(this.messages, this.plugin.tools, settings, this.abortController.signal)) {
         switch (event.type) {
           case "text_delta":
             handle.appendText(event.text);
@@ -550,6 +695,7 @@ export class ChatView extends ItemView {
       await handle.finalize();
       this.setStreaming(false);
       this.abortController = null;
+      await this.saveToHistory();
     }
   }
 }

@@ -26,9 +26,7 @@ export const en: Strings = {
       max: "Max",
     },
     missingApiKey: "Set your API key in Claudian Mobile settings first.",
-    confirmNewTitle: "New conversation",
-    confirmNewMessage: "This clears the current conversation. It cannot be undone.",
-    confirmNewAction: "Start new",
+    historyButtonAria: "Conversation history",
     optionsButtonAria: "Chat options",
     optionsTitle: "Chat options",
     noteChipAria: (path) => `Sent with this message: ${path}`,
@@ -46,6 +44,28 @@ export const en: Strings = {
   },
   modal: {
     cancel: "Cancel",
+  },
+  history: {
+    title: "History",
+    empty: "No saved conversations yet.",
+    untitled: "Untitled",
+    deleteAria: "Delete conversation",
+    confirmDeleteTitle: "Delete conversation",
+    confirmDeleteMessage: (title) => `Move "${title}" to the trash?`,
+    confirmDeleteAction: "Delete",
+    loadFailed: "That conversation note could not be read.",
+    saveFailed: (detail) => `Could not save the conversation: ${detail}`,
+  },
+  prompt: {
+    builtIn: "Built-in prompt",
+    edit: "Edit",
+    create: "New",
+    editorTitle: (name) => `System prompt: ${name}`,
+    newTitle: "New system prompt",
+    nameLabel: "Name",
+    save: "Save",
+    resetDefault: "Reset to default",
+    saveFailed: (detail) => `Could not save the prompt: ${detail}`,
   },
   toolCall: {
     running: "running…",
@@ -108,6 +128,17 @@ export const en: Strings = {
     maxIterations: "Max tool-use iterations",
     maxIterationsDesc: "Safety cap on how many tool-call round-trips a single reply can make.",
     systemPrompt: "System prompt",
+    promptFolder: "Prompt folder",
+    promptFolderDesc:
+      "Vault folder of system prompt notes. Each note is one prompt; its frontmatter is ignored. " +
+      "Pick and edit them from the chat options.",
+    instructionsFile: "Vault instructions file",
+    instructionsFileDesc:
+      "A vault file (e.g. AGENTS.md) appended to every system prompt. Leave empty to send none. " +
+      "Long files make every request longer.",
+    conversationFolder: "History folder",
+    conversationFolderDesc:
+      "Conversations are saved here as notes after each reply and can be reopened from the history button.",
     includeActiveNote: "Attach current note",
     includeActiveNoteDesc:
       "Send the vault path of the open note (not its content) with each message; the model reads it with " +

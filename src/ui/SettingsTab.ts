@@ -3,6 +3,7 @@ import type { SettingDefinitionItem, TextComponent } from "obsidian";
 
 import { DEFAULT_BASE_URL, fetchModels, testConnection } from "@/core/AnthropicClient";
 import { applySettingValue, parseModelOptions } from "@/core/settingsModel";
+import { DEFAULT_CONVERSATION_FOLDER, DEFAULT_PROMPT_FOLDER } from "@/core/systemPrompt";
 import type { AgentSettings, EffortLevel } from "@/core/types";
 import { DENSITIES, EFFORT_LEVELS } from "@/core/types";
 import type { FeishuService } from "@/feishu/FeishuService";
@@ -10,6 +11,16 @@ import { DEFAULT_TIKHUB_BASE_URL } from "@/tikhub/api";
 import { LANGUAGE_NAMES, LANGUAGE_SETTINGS, setLanguage, t } from "@/i18n";
 import type { LanguageSetting } from "@/i18n";
 import { ModelTestModal } from "@/ui/ModelTestModal";
+
+/** The built-in prompt. Existing installs keep their saved text; "Reset to default" restores this. */
+export const DEFAULT_SYSTEM_PROMPT = [
+  "You are a writing and knowledge assistant working inside the user's Obsidian vault.",
+  "- Use the tools to read, search, create and edit notes. Prefer patch_note for small edits; use write_note only to replace a whole note.",
+  '- "Note" means a note in this vault. When a <current_note> tag names a path, read that note with read_note if the request concerns it.',
+  "- Base answers on what you read. If the vault has nothing relevant, say so rather than guessing.",
+  "- Format for Obsidian: [[Note title]] for note links, ![[file]] for vault images, $...$ and $$...$$ for math, GitHub-style Markdown tables.",
+  "- Reply in the language the user writes in.",
+].join("\n");
 
 /** Seeds modelOptions on first run; the UI reads settings.modelOptions, not this. */
 export const MODEL_SUGGESTIONS = ["deepseek-chat", "deepseek-reasoner", "claude-opus-5", "claude-sonnet-5", "claude-haiku-4-5-20251001"];
@@ -23,11 +34,11 @@ export const DEFAULT_SETTINGS: AgentSettings = {
   effort: "high",
   maxOutputTokens: 4096,
   maxIterations: 25,
-  systemPrompt:
-    "You are a helpful writing and knowledge assistant embedded in the user's Obsidian vault. " +
-    "Use the provided tools to read, search, create, and edit notes on the user's behalf. " +
-    "Prefer patch_note for small edits and write_note only when replacing a note's full content. " +
-    "Reply in the language the user writes in.",
+  systemPrompt: DEFAULT_SYSTEM_PROMPT,
+  systemPromptSource: "",
+  promptFolder: DEFAULT_PROMPT_FOLDER,
+  instructionsFile: "",
+  conversationFolder: DEFAULT_CONVERSATION_FOLDER,
   chatZoom: 1,
   includeActiveNote: true,
   density: "compact",
@@ -142,6 +153,21 @@ export class ClaudianMobileSettingsTab extends PluginSettingTab {
         control: { type: "textarea", key: "systemPrompt", rows: 6 },
       },
       {
+        name: s.promptFolder,
+        desc: s.promptFolderDesc,
+        control: { type: "text", key: "promptFolder", placeholder: DEFAULT_PROMPT_FOLDER },
+      },
+      {
+        name: s.instructionsFile,
+        desc: s.instructionsFileDesc,
+        control: { type: "text", key: "instructionsFile", placeholder: "AGENTS.md" },
+      },
+      {
+        name: s.conversationFolder,
+        desc: s.conversationFolderDesc,
+        control: { type: "text", key: "conversationFolder", placeholder: DEFAULT_CONVERSATION_FOLDER },
+      },
+      {
         name: s.includeActiveNote,
         desc: s.includeActiveNoteDesc,
         control: { type: "toggle", key: "includeActiveNote" },
@@ -212,6 +238,9 @@ export class ClaudianMobileSettingsTab extends PluginSettingTab {
       case "maxOutputTokens":
       case "maxIterations":
       case "systemPrompt":
+      case "promptFolder":
+      case "instructionsFile":
+      case "conversationFolder":
       case "includeActiveNote":
       case "density":
         if (!applySettingValue(settings, key, value)) return;
@@ -514,6 +543,24 @@ export class ClaudianMobileSettingsTab extends PluginSettingTab {
         await this.host.saveSettings();
       });
     });
+
+    for (const [key, name, desc, placeholder] of [
+      ["promptFolder", s.promptFolder, s.promptFolderDesc, DEFAULT_PROMPT_FOLDER],
+      ["instructionsFile", s.instructionsFile, s.instructionsFileDesc, "AGENTS.md"],
+      ["conversationFolder", s.conversationFolder, s.conversationFolderDesc, DEFAULT_CONVERSATION_FOLDER],
+    ] as const) {
+      new Setting(containerEl)
+        .setName(name)
+        .setDesc(desc)
+        .addText((text) => {
+          text
+            .setPlaceholder(placeholder)
+            .setValue(this.host.settings[key])
+            .onChange(async (value) => {
+              if (applySettingValue(this.host.settings, key, value)) await this.host.saveSettings();
+            });
+        });
+    }
 
     new Setting(containerEl)
       .setName(s.includeActiveNote)

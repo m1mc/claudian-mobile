@@ -38,9 +38,7 @@ export interface Strings {
     effortButtonAria: (effort: string) => string;
     effortNames: Record<EffortLevel, string>;
     missingApiKey: string;
-    confirmNewTitle: string;
-    confirmNewMessage: string;
-    confirmNewAction: string;
+    historyButtonAria: string;
     /** Tooltip on the composer's options (sliders) button. */
     optionsButtonAria: string;
     /** Title row of the options panel. */
@@ -59,6 +57,30 @@ export interface Strings {
   };
   modal: {
     cancel: string;
+  };
+  history: {
+    title: string;
+    empty: string;
+    /** Shown for a conversation whose first question is still empty. */
+    untitled: string;
+    deleteAria: string;
+    confirmDeleteTitle: string;
+    confirmDeleteMessage: (title: string) => string;
+    confirmDeleteAction: string;
+    loadFailed: string;
+    saveFailed: (detail: string) => string;
+  };
+  prompt: {
+    /** Name of the built-in prompt text in the prompt picker. */
+    builtIn: string;
+    edit: string;
+    create: string;
+    editorTitle: (name: string) => string;
+    newTitle: string;
+    nameLabel: string;
+    save: string;
+    resetDefault: string;
+    saveFailed: (detail: string) => string;
   };
   toolCall: {
     running: string;
@@ -107,6 +129,12 @@ export interface Strings {
     maxIterations: string;
     maxIterationsDesc: string;
     systemPrompt: string;
+    promptFolder: string;
+    promptFolderDesc: string;
+    instructionsFile: string;
+    instructionsFileDesc: string;
+    conversationFolder: string;
+    conversationFolderDesc: string;
     includeActiveNote: string;
     includeActiveNoteDesc: string;
     density: string;

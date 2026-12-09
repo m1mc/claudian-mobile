@@ -1,4 +1,5 @@
 import { DEFAULT_BASE_URL } from "./AnthropicClient";
+import { DEFAULT_CONVERSATION_FOLDER, DEFAULT_PROMPT_FOLDER, normalizeFolder } from "./systemPrompt";
 import type { AgentSettings, Density, EffortLevel } from "./types";
 import { DENSITIES, EFFORT_LEVELS } from "./types";
 
@@ -16,6 +17,10 @@ export type EditableSettingKey =
   | "maxOutputTokens"
   | "maxIterations"
   | "systemPrompt"
+  | "systemPromptSource"
+  | "promptFolder"
+  | "instructionsFile"
+  | "conversationFolder"
   | "chatZoom"
   | "includeActiveNote"
   | "density";
@@ -52,6 +57,16 @@ export function applySettingValue(settings: AgentSettings, key: EditableSettingK
     }
     case "systemPrompt":
       settings.systemPrompt = String(value);
+      return true;
+    case "systemPromptSource":
+    case "instructionsFile":
+      settings[key] = String(value).trim().replace(/^\/+/, "");
+      return true;
+    case "promptFolder":
+      settings.promptFolder = normalizeFolder(String(value), DEFAULT_PROMPT_FOLDER);
+      return true;
+    case "conversationFolder":
+      settings.conversationFolder = normalizeFolder(String(value), DEFAULT_CONVERSATION_FOLDER);
       return true;
     case "chatZoom":
       settings.chatZoom = clampChatZoom(value);

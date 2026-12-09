@@ -1,4 +1,4 @@
-import { DropdownComponent, setIcon, TextAreaComponent, TextComponent, ToggleComponent } from "obsidian";
+import { DropdownComponent, setIcon, TextComponent, ToggleComponent } from "obsidian";
 
 import { applySettingValue, clampChatZoom } from "@/core/settingsModel";
 import type { EditableSettingKey } from "@/core/settingsModel";
@@ -18,6 +18,12 @@ export interface OptionsPanelHost {
   applyChatZoom(): void;
   onLanguageChanged(): void;
   openSettingsTab(): void;
+  /** Prompt picker entries: "" for the built-in text, then prompt-note paths. */
+  promptChoices(): { value: string; label: string }[];
+  /** Opens the editor on the prompt in use. */
+  editPrompt(): void;
+  /** Opens the editor on a new prompt note. */
+  createPrompt(): void;
 }
 
 const ZOOM_STEP = 0.1;
@@ -146,13 +152,29 @@ export class OptionsPanel {
       text.inputEl.type = "password";
     });
 
-    // System prompt: full width under its label
+    // System prompt: pick one, then edit it (or start a new one) in a full editor
     const prompt = list.createDiv({ cls: "claudian-mobile-options-row is-stacked" });
     prompt.createDiv({ cls: "claudian-mobile-options-label", text: s.systemPrompt });
-    const area = new TextAreaComponent(prompt.createDiv({ cls: "claudian-mobile-options-control" }));
-    area.inputEl.rows = 3;
-    area.setValue(settings.systemPrompt);
-    area.inputEl.addEventListener("change", () => void this.update("systemPrompt", area.getValue()));
+    const promptControl = prompt.createDiv({ cls: "claudian-mobile-options-control claudian-mobile-options-prompt" });
+    const picker = new DropdownComponent(promptControl);
+    for (const choice of this.host.promptChoices()) picker.addOption(choice.value, choice.label);
+    picker.setValue(settings.systemPromptSource).onChange((value) => void this.update("systemPromptSource", value));
+    const edit = promptControl.createEl("button", { text: t().prompt.edit });
+    edit.addEventListener("click", () => {
+      this.close();
+      this.host.editPrompt();
+    });
+    const create = promptControl.createEl("button", { text: t().prompt.create });
+    create.addEventListener("click", () => {
+      this.close();
+      this.host.createPrompt();
+    });
+
+    // Vault instructions file (e.g. AGENTS.md), appended to the prompt
+    this.row(list, s.instructionsFile, (control) => {
+      const text = this.textInput(control, "instructionsFile", settings.instructionsFile);
+      text.setPlaceholder("AGENTS.md");
+    });
 
     // Interface language
     this.row(list, s.language, (control) => {

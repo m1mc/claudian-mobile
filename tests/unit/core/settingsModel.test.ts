@@ -13,6 +13,10 @@ function settings(): AgentSettings {
     maxOutputTokens: 4096,
     maxIterations: 25,
     systemPrompt: "",
+    systemPromptSource: "",
+    promptFolder: "claudian/system-prompts",
+    instructionsFile: "",
+    conversationFolder: "claudian/conversations",
     chatZoom: 1,
     includeActiveNote: true,
     density: "compact",
@@ -75,6 +79,24 @@ describe("applySettingValue", () => {
     const s = settings();
     applySettingValue(s, "chatZoom", 9);
     expect(s.chatZoom).toBe(2.5);
+  });
+});
+
+describe("prompt and history settings", () => {
+  it("normalizes folders and falls back to the defaults", () => {
+    const s = settings();
+    applySettingValue(s, "promptFolder", " /My Prompts/ ");
+    expect(s.promptFolder).toBe("My Prompts");
+    applySettingValue(s, "conversationFolder", "");
+    expect(s.conversationFolder).toBe("claudian/conversations");
+  });
+
+  it("keeps the instructions file vault-relative and allows clearing it", () => {
+    const s = settings();
+    applySettingValue(s, "instructionsFile", " /AGENTS.md ");
+    expect(s.instructionsFile).toBe("AGENTS.md");
+    applySettingValue(s, "instructionsFile", "");
+    expect(s.instructionsFile).toBe("");
   });
 });
 

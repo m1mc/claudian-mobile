@@ -36,3 +36,37 @@
 .claudian-mobile-test-status.is-failure {
   color: var(--color-red);
 }
+
+/* System prompt editor: as much room for the text as the screen allows. */
+.claudian-mobile-prompt-modal {
+  width: min(720px, 100vw);
+}
+
+.claudian-mobile-prompt-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+}
+
+.claudian-mobile-prompt-name {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+.claudian-mobile-prompt-name input {
+  flex: 1 1 auto;
+}
+
+textarea.claudian-mobile-prompt-text {
+  width: 100%;
+  min-height: 50vh;
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-small);
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.claudian-mobile-confirm-buttons .claudian-mobile-prompt-reset {
+  margin-right: auto;
+}

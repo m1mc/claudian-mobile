@@ -67,7 +67,16 @@ export interface AgentSettings {
   effort: EffortLevel;
   maxOutputTokens: number;
   maxIterations: number;
+  /** The built-in prompt text, used when systemPromptSource is empty. */
   systemPrompt: string;
+  /** Vault path of the prompt note in use; "" means the built-in prompt text. */
+  systemPromptSource: string;
+  /** Folder holding prompt notes. */
+  promptFolder: string;
+  /** Vault file appended to the system prompt (e.g. AGENTS.md); "" for none. */
+  instructionsFile: string;
+  /** Folder holding saved conversations. */
+  conversationFolder: string;
   /** Transcript zoom factor, adjusted by pinching the chat message list. */
   chatZoom: number;
   /** Attach the active note's path (not its content) to each sent message. */
