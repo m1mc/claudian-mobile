@@ -13,10 +13,8 @@ export const en: Strings = {
     newButtonAria: "Start a new conversation",
     sendButtonAria: "Send",
     stopButtonAria: "Stop",
-    modelMenuTitle: "Model",
     modelButtonAria: (model) => `Model: ${model}`,
     modelUnset: "Model",
-    effortMenuTitle: "Reasoning effort",
     effortButtonAria: (effort) => `Reasoning effort: ${effort}`,
     effortNames: {
       low: "Low",

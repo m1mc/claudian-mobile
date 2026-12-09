@@ -1,4 +1,4 @@
-import { ItemView, Menu, Notice, Platform, Scope, setIcon, TFile, WorkspaceLeaf } from "obsidian";
+import { ItemView, Notice, Platform, Scope, setIcon, TFile, WorkspaceLeaf } from "obsidian";
 
 import { runAgentLoop } from "@/core/AgentLoop";
 import { conversationTitle, localTimestamp, newConversationId, sanitizeFileName } from "@/core/conversationFormat";
@@ -21,6 +21,7 @@ import type { ConversationSummary } from "@/store/ConversationHistory";
 import { ensureFolder, uniqueNotePath } from "@/store/vaultFolders";
 
 import { confirmAction } from "./ConfirmModal";
+import { ChoicePanel } from "./ChoicePanel";
 import { HistoryPanel } from "./HistoryPanel";
 import { OptionsPanel } from "./OptionsPanel";
 import { PromptEditorModal } from "./PromptEditorModal";
@@ -51,6 +52,7 @@ export class ChatView extends ItemView {
   private optionsPanel!: OptionsPanel;
   private historyButton!: HTMLButtonElement;
   private historyPanel!: HistoryPanel;
+  private choicePanel!: ChoicePanel;
   private contextRowEl!: HTMLElement;
   private sendButton!: HTMLButtonElement;
   private stopButton!: HTMLButtonElement;
@@ -110,6 +112,7 @@ export class ChatView extends ItemView {
       applyChatZoom: () => this.applyChatZoom(),
       openSettingsTab: () => this.plugin.openSettingsTab(),
       promptChoices: () => this.promptChoices(),
+      toggleChoices: (button, choices) => this.choicePanel.toggle(button, choices),
       editPrompt: () => void this.editPrompt(),
       createPrompt: () => this.createPrompt(),
     });
@@ -120,6 +123,7 @@ export class ChatView extends ItemView {
       remove: (summary) => this.removeFromHistory(summary),
       onClosed: () => this.historyButton.removeClass("is-active"),
     });
+    this.choicePanel = new ChoicePanel(composer);
     const wrapper = composer.createDiv({ cls: "claudian-mobile-input-wrapper mod-raised" });
     // Copilot-style context row: the note that will ride along with the next message.
     this.contextRowEl = wrapper.createDiv({ cls: "claudian-mobile-context-row" });
@@ -174,11 +178,11 @@ export class ChatView extends ItemView {
     this.modelButton = toolbar.createEl("button", { cls: "claudian-mobile-chip-button clickable-icon" });
     this.modelLabelEl = this.modelButton.createSpan({ cls: "claudian-mobile-chip-label" });
     setIcon(this.modelButton.createSpan({ cls: "claudian-mobile-chip-chevron" }), "chevron-down");
-    this.modelButton.addEventListener("click", (evt) => this.openModelMenu(evt));
+    this.modelButton.addEventListener("click", () => this.toggleModelChoices());
     this.effortButton = toolbar.createEl("button", { cls: "claudian-mobile-chip-button clickable-icon" });
     this.effortLabelEl = this.effortButton.createSpan({ cls: "claudian-mobile-chip-label" });
     setIcon(this.effortButton.createSpan({ cls: "claudian-mobile-chip-chevron" }), "chevron-down");
-    this.effortButton.addEventListener("click", (evt) => this.openEffortMenu(evt));
+    this.effortButton.addEventListener("click", () => this.toggleEffortChoices());
     this.optionsButton = toolbar.createEl("button", { cls: "claudian-mobile-icon-button clickable-icon" });
     setIcon(this.optionsButton, "sliders-horizontal");
     this.optionsButton.addEventListener("click", () => {
@@ -322,7 +326,7 @@ export class ChatView extends ItemView {
     this.optionsButton.removeClass("is-active");
   }
 
-  /** Closes the options or history popover on Escape or a tap anywhere outside it. */
+  /** Closes any open popover on Escape or a tap anywhere outside it. */
   private registerOptionsDismissal(): void {
     const inside = (target: Node, panel: HTMLElement, button: HTMLElement) => panel.contains(target) || button.contains(target);
     this.registerDomEvent(document, "pointerdown", (evt: PointerEvent) => {
@@ -330,11 +334,20 @@ export class ChatView extends ItemView {
       if (!target) return;
       // Dropdown option lists and confirm dialogs render outside the panels; leave those alone.
       if (target.instanceOf(Element) && target.closest(".menu, .suggestion-container, .modal-container")) return;
+      // The choice menu may sit on top of the options popover; a tap then only concerns the menu.
+      if (this.choicePanel.opened) {
+        if (!this.choicePanel.contains(target)) this.choicePanel.close();
+        return;
+      }
       if (this.optionsPanel.opened && !inside(target, this.optionsPanel.el, this.optionsButton)) this.closeOptions();
       if (this.historyPanel.opened && !inside(target, this.historyPanel.el, this.historyButton)) this.historyPanel.close();
     });
     this.registerDomEvent(this.contentEl, "keydown", (evt: KeyboardEvent) => {
       if (evt.key !== "Escape") return;
+      if (this.choicePanel.opened) {
+        this.choicePanel.close();
+        return;
+      }
       this.closeOptions();
       this.historyPanel.close();
     });
@@ -463,45 +476,35 @@ export class ChatView extends ItemView {
     return modelChoices(this.plugin.settings);
   }
 
-  private openModelMenu(evt: MouseEvent): void {
+  private toggleModelChoices(): void {
     const settings = this.plugin.settings;
-    const menu = new Menu();
     const choices = this.modelChoices();
-    // One "Model" heading; services are only separated, not named, to save space.
-    menu.addItem((item) => item.setTitle(t().chat.modelMenuTitle).setIsLabel(true));
     const active = activeProviderId(settings);
-    let group: string | null = null;
-    for (const choice of choices) {
-      if (group !== null && choice.providerId !== group) menu.addSeparator();
-      group = choice.providerId;
-      menu.addItem((item) =>
-        item
-          .setTitle(choiceLabel(settings, choices, choice))
-          .setChecked(choice.providerId === active && choice.model === settings.model)
-          .onClick(() => void this.applySettingChange(() => {
-            settings.providerId = choice.providerId;
-            settings.model = choice.model;
-          })),
-      );
-    }
-    menu.showAtMouseEvent(evt);
+    this.choicePanel.toggle(
+      this.modelButton,
+      choices.map((choice) => ({
+        label: choiceLabel(settings, choices, choice),
+        current: choice.providerId === active && choice.model === settings.model,
+        pick: () => void this.applySettingChange(() => {
+          settings.providerId = choice.providerId;
+          settings.model = choice.model;
+        }),
+      })),
+    );
   }
 
-  private openEffortMenu(evt: MouseEvent): void {
+  private toggleEffortChoices(): void {
     const strings = t().chat;
-    const menu = new Menu();
-    menu.addItem((item) => item.setTitle(strings.effortMenuTitle).setIsLabel(true));
-    for (const level of EFFORT_LEVELS) {
-      menu.addItem((item) =>
-        item
-          .setTitle(strings.effortNames[level])
-          .setChecked(level === this.plugin.settings.effort)
-          .onClick(() => void this.applySettingChange(() => {
-            this.plugin.settings.effort = level;
-          })),
-      );
-    }
-    menu.showAtMouseEvent(evt);
+    this.choicePanel.toggle(
+      this.effortButton,
+      EFFORT_LEVELS.map((level) => ({
+        label: strings.effortNames[level],
+        current: level === this.plugin.settings.effort,
+        pick: () => void this.applySettingChange(() => {
+          this.plugin.settings.effort = level;
+        }),
+      })),
+    );
   }
 
   /**
@@ -673,8 +676,8 @@ export class ChatView extends ItemView {
 
     this.inputEl.value = "";
     this.autoResize();
-    this.optionsPanel.close();
-    this.optionsButton.removeClass("is-active");
+    this.closeOptions();
+    this.choicePanel.close();
 
     const notePath = this.attachedNotePath();
     const blocks: ContentBlock[] = notePath ? [buildNoteContextBlock(notePath), { type: "text", text }] : [{ type: "text", text }];

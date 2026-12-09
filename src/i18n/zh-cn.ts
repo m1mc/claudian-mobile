@@ -13,10 +13,8 @@ export const zhCn: Strings = {
     newButtonAria: "开始一段新对话",
     sendButtonAria: "发送",
     stopButtonAria: "停止",
-    modelMenuTitle: "模型",
     modelButtonAria: (model) => `模型：${model}`,
     modelUnset: "模型",
-    effortMenuTitle: "思考强度",
     effortButtonAria: (effort) => `思考强度：${effort}`,
     effortNames: {
       low: "低",

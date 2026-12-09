@@ -29,12 +29,10 @@ export interface Strings {
     newButtonAria: string;
     sendButtonAria: string;
     stopButtonAria: string;
-    modelMenuTitle: string;
     /** Tooltip on the model button; `model` is the full model id in use. */
     modelButtonAria: (model: string) => string;
     /** Shown on the model button when no model id is configured yet. */
     modelUnset: string;
-    effortMenuTitle: string;
     effortButtonAria: (effort: string) => string;
     effortNames: Record<EffortLevel, string>;
     missingApiKey: string;

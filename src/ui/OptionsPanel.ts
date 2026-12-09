@@ -1,10 +1,12 @@
-import { DropdownComponent, setIcon } from "obsidian";
+import { setIcon } from "obsidian";
 
 import { applySettingValue, clampChatZoom } from "@/core/settingsModel";
 import type { EditableSettingKey } from "@/core/settingsModel";
 import type { AgentSettings } from "@/core/types";
 import { DENSITIES } from "@/core/types";
 import { t } from "@/i18n";
+
+import type { Choice } from "./ChoicePanel";
 
 /** What the panel needs from the chat view that hosts it. */
 export interface OptionsPanelHost {
@@ -16,6 +18,8 @@ export interface OptionsPanelHost {
   openSettingsTab(): void;
   /** Prompt picker entries: "" for the built-in text, then prompt-note paths. */
   promptChoices(): { value: string; label: string }[];
+  /** Opens the small choice menu for `button`, or closes it when already open there. */
+  toggleChoices(button: HTMLElement, choices: Choice[]): void;
   /** Opens the editor on the prompt in use. */
   editPrompt(): void;
   /** Opens the editor on a new prompt note. */
@@ -91,9 +95,23 @@ export class OptionsPanel {
     const prompt = list.createDiv({ cls: "claudian-mobile-options-row is-stacked" });
     prompt.createDiv({ cls: "claudian-mobile-options-label", text: s.systemPrompt });
     const promptControl = prompt.createDiv({ cls: "claudian-mobile-options-control claudian-mobile-options-prompt" });
-    const picker = new DropdownComponent(promptControl);
-    for (const choice of this.host.promptChoices()) picker.addOption(choice.value, choice.label);
-    picker.setValue(settings.systemPromptSource).onChange((value) => void this.update("systemPromptSource", value));
+    // A button with our own menu rather than a <select>, whose list iOS draws
+    // natively, so the current prompt is marked as in the other menus.
+    const choices = this.host.promptChoices();
+    const picker = promptControl.createEl("button", { cls: "claudian-mobile-options-picker clickable-icon" });
+    const pickerLabel = picker.createSpan({ cls: "claudian-mobile-options-picker-label" });
+    setIcon(picker.createSpan({ cls: "claudian-mobile-options-picker-chevron" }), "chevrons-up-down");
+    pickerLabel.setText(choices.find((choice) => choice.value === settings.systemPromptSource)?.label ?? "");
+    picker.addEventListener("click", () =>
+      this.host.toggleChoices(
+        picker,
+        choices.map((choice) => ({
+          label: choice.label,
+          current: choice.value === settings.systemPromptSource,
+          pick: () => void this.update("systemPromptSource", choice.value).then(() => this.refresh()),
+        })),
+      ),
+    );
     const edit = promptControl.createEl("button", { cls: "clickable-icon", text: t().prompt.edit });
     edit.addEventListener("click", () => {
       this.close();

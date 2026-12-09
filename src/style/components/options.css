@@ -32,8 +32,9 @@ body.theme-dark .claudian-mobile-options {
   background: linear-gradient(var(--menu-background), var(--menu-background)), var(--color-base-00);
 }
 
-body.theme-dark .claudian-mobile-options-control select {
+body.theme-dark .claudian-mobile-options-picker {
   background-color: black;
+  box-shadow: inset 0 0 0 1px var(--background-modifier-border-hover);
 }
 
 .claudian-mobile-options-header {
@@ -175,9 +176,39 @@ body.theme-dark .claudian-mobile-options-control select {
   align-items: center;
 }
 
-.claudian-mobile-options-prompt select {
+.claudian-mobile-options-prompt .claudian-mobile-options-picker {
+  display: flex;
   flex: 1 1 auto;
-  max-width: none;
+  align-items: center;
+  gap: var(--size-2-2);
+  min-width: 0;
+  height: 30px;
+  padding: 0 var(--size-4-2) 0 var(--size-4-3);
+  border: none;
+  border-radius: var(--input-radius, 6px);
+  background-color: var(--interactive-normal);
+  box-shadow: inset 0 0 0 1px var(--background-modifier-border);
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+}
+
+.claudian-mobile-options-picker-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.claudian-mobile-options-picker-chevron {
+  display: flex;
+  color: var(--text-muted);
+}
+
+.claudian-mobile-options-picker-chevron svg {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
 }
 
 .claudian-mobile-options-prompt button {
@@ -194,6 +225,21 @@ body.theme-dark .claudian-mobile-options-control select {
 }
 
 /* History list. */
+.claudian-mobile-choice-panel {
+  right: auto;
+  width: max-content;
+  max-width: 100%;
+}
+
+/* Same fill as the options popover below it, so it needs an edge. */
+.claudian-mobile-choice-panel.is-over-panel {
+  border: 1px solid var(--background-modifier-border-hover);
+}
+
+.claudian-mobile-choice-panel .claudian-mobile-history-text {
+  padding: var(--size-4-2) 0;
+}
+
 .claudian-mobile-history-item {
   display: flex;
   align-items: center;
