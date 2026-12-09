@@ -119,7 +119,7 @@ export class ChatView extends ItemView {
       remove: (summary) => this.removeFromHistory(summary),
       onClosed: () => this.historyButton.removeClass("is-active"),
     });
-    const wrapper = composer.createDiv({ cls: "claudian-mobile-input-wrapper" });
+    const wrapper = composer.createDiv({ cls: "claudian-mobile-input-wrapper mod-raised" });
     // Copilot-style context row: the note that will ride along with the next message.
     this.contextRowEl = wrapper.createDiv({ cls: "claudian-mobile-context-row" });
     this.inputEl = wrapper.createEl("textarea", {
@@ -139,10 +139,10 @@ export class ChatView extends ItemView {
 
     const toolbar = wrapper.createDiv({ cls: "claudian-mobile-input-toolbar" });
     // square-pen, not plus: a "+" here reads as "attach", which this is not.
-    this.newButton = toolbar.createEl("button", { cls: "claudian-mobile-icon-button" });
+    this.newButton = toolbar.createEl("button", { cls: "claudian-mobile-icon-button clickable-icon" });
     setIcon(this.newButton, "square-pen");
     this.newButton.addEventListener("click", () => void this.handleNewConversation());
-    this.historyButton = toolbar.createEl("button", { cls: "claudian-mobile-icon-button" });
+    this.historyButton = toolbar.createEl("button", { cls: "claudian-mobile-icon-button clickable-icon" });
     setIcon(this.historyButton, "history");
     this.historyButton.addEventListener("click", () => {
       if (this.historyPanel.opened) {
@@ -153,25 +153,25 @@ export class ChatView extends ItemView {
       this.historyButton.addClass("is-active");
       void this.historyPanel.open();
     });
-    this.modelButton = toolbar.createEl("button", { cls: "claudian-mobile-chip-button" });
+    this.modelButton = toolbar.createEl("button", { cls: "claudian-mobile-chip-button clickable-icon" });
     this.modelLabelEl = this.modelButton.createSpan({ cls: "claudian-mobile-chip-label" });
     setIcon(this.modelButton.createSpan({ cls: "claudian-mobile-chip-chevron" }), "chevron-down");
     this.modelButton.addEventListener("click", (evt) => this.openModelMenu(evt));
-    this.effortButton = toolbar.createEl("button", { cls: "claudian-mobile-chip-button" });
+    this.effortButton = toolbar.createEl("button", { cls: "claudian-mobile-chip-button clickable-icon" });
     this.effortLabelEl = this.effortButton.createSpan({ cls: "claudian-mobile-chip-label" });
     setIcon(this.effortButton.createSpan({ cls: "claudian-mobile-chip-chevron" }), "chevron-down");
     this.effortButton.addEventListener("click", (evt) => this.openEffortMenu(evt));
-    this.optionsButton = toolbar.createEl("button", { cls: "claudian-mobile-icon-button" });
+    this.optionsButton = toolbar.createEl("button", { cls: "claudian-mobile-icon-button clickable-icon" });
     setIcon(this.optionsButton, "sliders-horizontal");
     this.optionsButton.addEventListener("click", () => {
       this.historyPanel.close();
       this.optionsPanel.toggle();
       this.optionsButton.toggleClass("is-active", this.optionsPanel.opened);
     });
-    this.sendButton = toolbar.createEl("button", { cls: "claudian-mobile-send-button" });
+    this.sendButton = toolbar.createEl("button", { cls: "claudian-mobile-send-button clickable-icon" });
     setIcon(this.sendButton, "arrow-up");
     this.sendButton.addEventListener("click", () => void this.handleSend());
-    this.stopButton = toolbar.createEl("button", { cls: "claudian-mobile-stop-button" });
+    this.stopButton = toolbar.createEl("button", { cls: "claudian-mobile-stop-button clickable-icon" });
     setIcon(this.stopButton, "square");
     this.stopButton.hide();
     this.stopButton.addEventListener("click", () => this.abortController?.abort());
@@ -281,7 +281,7 @@ export class ChatView extends ItemView {
 
     if (attached) {
       const remove = chip.createEl("button", {
-        cls: "claudian-mobile-note-chip-remove",
+        cls: "claudian-mobile-note-chip-remove clickable-icon",
         attr: { "aria-label": strings.noteChipRemoveAria },
       });
       setIcon(remove, "x");

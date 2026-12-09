@@ -50,7 +50,7 @@ export class HistoryPanel {
     const header = this.el.createDiv({ cls: "claudian-mobile-options-header" });
     header.createSpan({ cls: "claudian-mobile-options-title", text: strings.title });
     const close = header.createEl("button", {
-      cls: "claudian-mobile-icon-button",
+      cls: "claudian-mobile-icon-button clickable-icon",
       attr: { "aria-label": t().modal.cancel },
     });
     setIcon(close, "x");
@@ -78,7 +78,7 @@ export class HistoryPanel {
       });
 
       const remove = row.createEl("button", {
-        cls: "claudian-mobile-icon-button",
+        cls: "claudian-mobile-icon-button clickable-icon",
         attr: { "aria-label": strings.deleteAria },
       });
       setIcon(remove, "trash-2");

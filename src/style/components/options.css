@@ -5,7 +5,7 @@
 
 .claudian-mobile-options {
   position: absolute;
-  /* Full composer width; corners, border and shadow follow Obsidian's menus. */
+  /* Full composer width, no outline; corners and shadow follow Obsidian's menus. */
   left: 0;
   right: 0;
   bottom: calc(100% - var(--size-2-2));
@@ -13,7 +13,7 @@
   display: flex;
   flex-direction: column;
   max-height: min(70vh, 560px);
-  border: var(--menu-border-width, 1px) solid var(--menu-border-color, var(--background-modifier-border));
+  border: none;
   border-radius: var(--menu-radius, 10px);
   /* The theme's background painted over an opaque base: themes such as
      Transparent set --background-primary to transparent, which left the
@@ -109,8 +109,8 @@
 }
 
 .claudian-mobile-options-segmented button.is-active {
-  background: rgba(var(--cm-brand-rgb), 0.15);
-  color: var(--cm-brand);
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
   font-weight: 600;
 }
 
@@ -128,6 +128,10 @@
   height: 28px;
   min-height: 28px;
   padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--icon-color);
 }
 
 .claudian-mobile-options-stepper-value {
@@ -145,13 +149,13 @@
   border-radius: 0;
   background: transparent;
   box-shadow: none;
-  color: var(--cm-brand);
+  color: var(--icon-color);
   font-size: var(--font-ui-small);
 }
 
 .claudian-mobile-view button.claudian-mobile-icon-button.is-active {
-  color: var(--cm-brand);
-  background: rgba(var(--cm-brand-rgb), 0.12);
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
 }
 
 /* Prompt row: picker plus Edit / New on one line. */
@@ -170,6 +174,11 @@
   height: 30px;
   min-height: 30px;
   padding: 0 var(--size-4-2);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-normal);
   font-size: var(--font-ui-smaller);
 }
 

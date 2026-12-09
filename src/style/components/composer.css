@@ -9,11 +9,24 @@
 }
 
 .claudian-mobile-input-wrapper {
+  position: relative;
   display: flex;
   flex-direction: column;
   border: 1px solid var(--background-modifier-border);
   border-radius: 8px;
   background: var(--background-primary);
+}
+
+/* On mobile the card is a raised surface (.mod-raised), the frosted pill of
+   Obsidian's own navigation bar; the fill is set here because Obsidian sets
+   it on phones only. */
+.is-mobile .claudian-mobile-input-wrapper.mod-raised {
+  border-radius: 18px;
+  background: var(--raised-background, var(--interactive-normal));
+}
+
+.is-mobile .claudian-mobile-view textarea.claudian-mobile-input {
+  border-radius: 18px 18px 0 0;
 }
 
 .claudian-mobile-input-wrapper:focus-within {
@@ -61,7 +74,10 @@
   min-width: 0;
 }
 
-/* Quiet icon button (new conversation). */
+/* Toolbar buttons follow Obsidian's mobile navigation bar: no fill of their
+   own, Obsidian icon color and opacity on the raised card. Each also carries
+   .clickable-icon, Obsidian's class for icon buttons, which themes exempt
+   from their filled accent-button styling. */
 .claudian-mobile-view button.claudian-mobile-icon-button {
   flex: 0 0 auto;
   display: flex;
@@ -75,11 +91,10 @@
   border-radius: 6px;
   background: transparent;
   box-shadow: none;
-  color: var(--text-muted);
+  color: var(--icon-color);
 }
 
 .claudian-mobile-view button.claudian-mobile-icon-button:active {
-  color: var(--text-normal);
   background: var(--background-modifier-hover);
 }
 
@@ -88,8 +103,7 @@
   height: var(--icon-m);
 }
 
-/* Model / effort pickers: quiet brand-colored text chips, desktop-Claudian
-   style, sized up slightly for touch. */
+/* Model / effort pickers: quiet text chips, sized up slightly for touch. */
 .claudian-mobile-view button.claudian-mobile-chip-button {
   flex: 0 1 auto;
   display: inline-flex;
@@ -103,13 +117,13 @@
   border-radius: 6px;
   background: transparent;
   box-shadow: none;
-  color: var(--cm-brand);
+  color: var(--icon-color);
   font-size: var(--font-ui-small);
   font-weight: 500;
 }
 
 .claudian-mobile-view button.claudian-mobile-chip-button:active {
-  background: rgba(var(--cm-brand-rgb), 0.15);
+  background: var(--background-modifier-hover);
 }
 
 .claudian-mobile-chip-label {
@@ -129,7 +143,7 @@
   height: 12px;
 }
 
-/* Send / stop: compact round brand-colored action at the end of the row. */
+/* Send / stop: compact round action at the end of the row. */
 .claudian-mobile-view button.claudian-mobile-send-button,
 .claudian-mobile-view button.claudian-mobile-stop-button {
   flex: 0 0 auto;
@@ -143,14 +157,14 @@
   padding: 0;
   border: none;
   border-radius: 50%;
-  background: var(--cm-brand);
+  background: transparent;
   box-shadow: none;
-  color: white;
+  color: var(--icon-color);
 }
 
 .claudian-mobile-view button.claudian-mobile-send-button:active,
 .claudian-mobile-view button.claudian-mobile-stop-button:active {
-  background: rgba(var(--cm-brand-rgb), 0.8);
+  background: var(--background-modifier-hover);
 }
 
 .claudian-mobile-view button.claudian-mobile-send-button .svg-icon {

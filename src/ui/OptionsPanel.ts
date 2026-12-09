@@ -79,7 +79,7 @@ export class OptionsPanel {
     const header = this.el.createDiv({ cls: "claudian-mobile-options-header" });
     header.createSpan({ cls: "claudian-mobile-options-title", text: chat.optionsTitle });
     const close = header.createEl("button", {
-      cls: "claudian-mobile-icon-button",
+      cls: "claudian-mobile-icon-button clickable-icon",
       attr: { "aria-label": t().modal.cancel },
     });
     setIcon(close, "x");
@@ -94,12 +94,12 @@ export class OptionsPanel {
     const picker = new DropdownComponent(promptControl);
     for (const choice of this.host.promptChoices()) picker.addOption(choice.value, choice.label);
     picker.setValue(settings.systemPromptSource).onChange((value) => void this.update("systemPromptSource", value));
-    const edit = promptControl.createEl("button", { text: t().prompt.edit });
+    const edit = promptControl.createEl("button", { cls: "clickable-icon", text: t().prompt.edit });
     edit.addEventListener("click", () => {
       this.close();
       this.host.editPrompt();
     });
-    const create = promptControl.createEl("button", { text: t().prompt.create });
+    const create = promptControl.createEl("button", { cls: "clickable-icon", text: t().prompt.create });
     create.addEventListener("click", () => {
       this.close();
       this.host.createPrompt();
@@ -115,10 +115,10 @@ export class OptionsPanel {
     // Text size (the same factor as pinch-to-zoom on the transcript)
     this.row(list, chat.textSize, (control) => {
       const stepper = control.createDiv({ cls: "claudian-mobile-options-stepper" });
-      const smaller = stepper.createEl("button", { attr: { "aria-label": chat.textSizeSmaller } });
+      const smaller = stepper.createEl("button", { cls: "clickable-icon", attr: { "aria-label": chat.textSizeSmaller } });
       setIcon(smaller, "minus");
       const value = stepper.createSpan({ cls: "claudian-mobile-options-stepper-value" });
-      const larger = stepper.createEl("button", { attr: { "aria-label": chat.textSizeLarger } });
+      const larger = stepper.createEl("button", { cls: "clickable-icon", attr: { "aria-label": chat.textSizeLarger } });
       setIcon(larger, "plus");
       const show = () => value.setText(`${Math.round(settings.chatZoom * 100)}%`);
       const step = (delta: number) => {
@@ -133,7 +133,7 @@ export class OptionsPanel {
     });
 
     // Everything else (service, limits, instructions file, language, integrations) is in the settings tab.
-    const more = this.el.createEl("button", { cls: "claudian-mobile-options-more", text: chat.moreSettings });
+    const more = this.el.createEl("button", { cls: "claudian-mobile-options-more clickable-icon", text: chat.moreSettings });
     more.addEventListener("click", () => {
       this.close();
       this.host.openSettingsTab();
@@ -156,7 +156,7 @@ export class OptionsPanel {
   ): void {
     const group = control.createDiv({ cls: "claudian-mobile-options-segmented" });
     const buttons = values.map((value) => {
-      const button = group.createEl("button", { text: label(value) });
+      const button = group.createEl("button", { cls: "clickable-icon", text: label(value) });
       button.toggleClass("is-active", value === current);
       button.addEventListener("click", () => {
         for (const other of buttons) other.toggleClass("is-active", other === button);
