@@ -1,7 +1,7 @@
 import { DEFAULT_BASE_URL } from "./AnthropicClient";
 import { DEFAULT_CONVERSATION_FOLDER, DEFAULT_PROMPT_FOLDER, normalizeFolder } from "./systemPrompt";
-import type { AgentSettings, Density, EffortLevel } from "./types";
-import { DENSITIES, EFFORT_LEVELS } from "./types";
+import type { AgentSettings, Density, EffortLevel, OpenLocation } from "./types";
+import { DENSITIES, EFFORT_LEVELS, OPEN_LOCATIONS } from "./types";
 
 /**
  * Settings that both the settings tab and the chat view's options panel can
@@ -23,7 +23,8 @@ export type EditableSettingKey =
   | "conversationFolder"
   | "chatZoom"
   | "includeActiveNote"
-  | "density";
+  | "density"
+  | "openLocation";
 
 /**
  * Validates `value` and writes it into `settings`. Returns false, leaving
@@ -51,7 +52,8 @@ export function applySettingValue(settings: AgentSettings, key: EditableSettingK
     case "maxOutputTokens":
     case "maxIterations": {
       const n = Number(value);
-      if (!Number.isFinite(n) || n < 1) return false;
+      // 0 makes the output limit automatic; the iteration cap must stay positive.
+      if (!Number.isFinite(n) || n < (key === "maxOutputTokens" ? 0 : 1)) return false;
       settings[key] = Math.floor(n);
       return true;
     }
@@ -78,6 +80,10 @@ export function applySettingValue(settings: AgentSettings, key: EditableSettingK
     case "density":
       if (!DENSITIES.includes(value as Density)) return false;
       settings.density = value as Density;
+      return true;
+    case "openLocation":
+      if (!OPEN_LOCATIONS.includes(value as OpenLocation)) return false;
+      settings.openLocation = value as OpenLocation;
       return true;
   }
 }

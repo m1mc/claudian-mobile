@@ -1,9 +1,11 @@
 /* Composer: one bordered card (textarea + toolbar), like desktop Claudian's
-   input wrapper, floating on the page background with no separator line. */
+   input wrapper, floating on the page background with no separator line.
+   No safe-area padding: on mobile the view always sits above Obsidian's own
+   bottom bar (the sidebar tab bar or the navigation bar), which already
+   clears the home indicator, so the inset only left a gap. */
 .claudian-mobile-composer {
   flex: 0 0 auto;
-  padding: var(--size-4-2) var(--size-4-3)
-    calc(var(--size-4-2) + env(safe-area-inset-bottom, 0px));
+  padding: var(--size-4-2) var(--size-4-3);
 }
 
 .claudian-mobile-input-wrapper {
@@ -20,8 +22,9 @@
 
 .claudian-mobile-view textarea.claudian-mobile-input {
   width: 100%;
-  min-height: 44px;
-  max-height: 160px;
+  /* Three lines to start with; grows with the text up to 40% of the screen. */
+  min-height: calc(4.2em + 2 * var(--size-4-2));
+  max-height: 40vh;
   resize: none;
   border: none;
   border-radius: 8px 8px 0 0;

@@ -152,4 +152,54 @@ describe("runAgentLoop", () => {
     expect(events.some((e) => e.type === "error" && /maximum/.test(e.message))).toBe(true);
     expect(events.some((e) => e.type === "done")).toBe(true);
   });
+
+  it("keeps the text of a reply cut off at the output limit and drops its half-sent tool call", async () => {
+    mockedStreamMessage.mockImplementationOnce(() =>
+      eventsOf([
+        { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
+        { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "Partial" } },
+        {
+          type: "content_block_start",
+          index: 1,
+          content_block: { type: "tool_use", id: "t1", name: "read_note", input: {} },
+        },
+        { type: "content_block_delta", index: 1, delta: { type: "input_json_delta", partial_json: '{"pa' } },
+        { type: "message_delta", delta: { stop_reason: "max_tokens" } },
+      ]),
+    );
+    const events = await collect(
+      runAgentLoop([{ role: "user", content: [{ type: "text", text: "Q" }] }], new Map(), settings, new AbortController().signal),
+    );
+    const done = events.find((e) => e.type === "done");
+    expect(done?.type === "done" && done.messages.at(-1)).toEqual({ role: "assistant", content: [{ type: "text", text: "Partial" }] });
+    expect(events.some((e) => e.type === "error" && e.message.includes("100"))).toBe(true);
+  });
+
+  it("keeps earlier steps and streamed text when the connection drops", async () => {
+    const execute = jest.fn().mockResolvedValue({ content: "note body" });
+    const tools = new Map<string, RegisteredTool>([
+      ["read_note", { definition: { name: "read_note", description: "d", input_schema: {} }, execute }],
+    ]);
+    mockedStreamMessage
+      .mockImplementationOnce(() =>
+        eventsOf([
+          { type: "content_block_start", index: 0, content_block: { type: "tool_use", id: "t1", name: "read_note", input: {} } },
+          { type: "content_block_delta", index: 0, delta: { type: "input_json_delta", partial_json: "{}" } },
+          { type: "message_delta", delta: { stop_reason: "tool_use" } },
+        ]),
+      )
+      .mockImplementationOnce(async function* () {
+        yield { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } } as StreamEvent;
+        yield { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "Half" } } as StreamEvent;
+        throw new TypeError("Load failed");
+      });
+    const events = await collect(
+      runAgentLoop([{ role: "user", content: [{ type: "text", text: "Q" }] }], tools, settings, new AbortController().signal),
+    );
+    const done = events.find((e) => e.type === "done");
+    expect(done?.type === "done" && done.messages.map((m) => m.role)).toEqual(["user", "assistant", "user", "assistant"]);
+    const error = events.find((e) => e.type === "error");
+    expect(error?.type === "error" && error.message).toMatch(/Load failed/);
+    expect(error?.type === "error" && error.message.length).toBeGreaterThan("Load failed".length + 10);
+  });
 });

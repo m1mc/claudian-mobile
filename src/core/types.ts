@@ -57,6 +57,14 @@ export type Density = "compact" | "comfortable";
 
 export const DENSITIES: Density[] = ["compact", "comfortable"];
 
+/**
+ * Where the chat opens. "auto" means a main-area tab on phones and the right
+ * sidebar elsewhere; the setting is per vault, so iPhone and iPad share it.
+ */
+export type OpenLocation = "auto" | "sidebar" | "main";
+
+export const OPEN_LOCATIONS: OpenLocation[] = ["auto", "sidebar", "main"];
+
 export interface AgentSettings {
   language: LanguageSetting;
   apiKey: string;
@@ -83,6 +91,8 @@ export interface AgentSettings {
   includeActiveNote: boolean;
   /** Spacing of the chat view. */
   density: Density;
+  /** Where the chat view opens. */
+  openLocation: OpenLocation;
   /** Feishu connection state; null until the user connects. */
   feishu: FeishuAuth | null;
   /** TikHub API key for the Douyin/Xiaohongshu tools; empty until set. */

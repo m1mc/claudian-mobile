@@ -5,6 +5,14 @@ import type { ConversationMessage, EffortLevel, StreamEvent, ToolDefinition } fr
 export const DEFAULT_BASE_URL = "https://api.deepseek.com/anthropic";
 const API_VERSION = "2023-06-01";
 
+/**
+ * `max_tokens` sent when the output limit is automatic (setting 0). The API
+ * requires a value, but it is only a ceiling: the model still ends its reply
+ * on its own. This one is high enough never to cut off a real reply, and
+ * `fitMaxTokens` shrinks it when an endpoint rejects it as too large.
+ */
+export const AUTO_MAX_TOKENS = 131072;
+
 export interface StreamRequest {
   apiKey: string;
   baseUrl: string;
@@ -13,6 +21,7 @@ export interface StreamRequest {
   system: string;
   messages: ConversationMessage[];
   tools: ToolDefinition[];
+  /** 0 = automatic: AUTO_MAX_TOKENS, lowered once if the endpoint refuses it. */
   maxTokens: number;
   signal: AbortSignal;
 }
@@ -30,7 +39,46 @@ function messagesUrl(baseUrl: string): string {
  * Node APIs available.
  */
 export async function* streamMessage(req: StreamRequest): AsyncGenerator<StreamEvent> {
-  const response = await fetch(messagesUrl(req.baseUrl), {
+  const automatic = req.maxTokens <= 0;
+  let response = await post(req, automatic ? AUTO_MAX_TOKENS : req.maxTokens);
+  if (automatic && response.status === 400) {
+    const body = await response.text().catch(() => "");
+    const fitted = fitMaxTokens(body, AUTO_MAX_TOKENS);
+    if (fitted === null) throw new Error(formatApiError(response.status, body));
+    response = await post(req, fitted);
+  }
+
+  if (!response.ok || !response.body) {
+    const body = await response.text().catch(() => "");
+    throw new Error(formatApiError(response.status, body));
+  }
+  yield* readEvents(response.body);
+}
+
+/**
+ * Picks a `max_tokens` an endpoint will accept from its refusal of `requested`:
+ * the room left in the context window (SGLang, vLLM) or the stated output cap
+ * (Anthropic, DeepSeek). Null when the refusal is about something else.
+ */
+export function fitMaxTokens(errorBody: string, requested: number): number | null {
+  const context = /maximum context length (?:is|of) (\d+)/i.exec(errorBody);
+  const input = /(\d+) tokens from the input|\((\d+) in the messages/i.exec(errorBody);
+  if (context && input) {
+    const room = Number(context[1]) - Number(input[1] ?? input[2]);
+    return room > 0 && room < requested ? room : null;
+  }
+  const cap =
+    /> ?(\d+), which is the maximum/i.exec(errorBody) ?? /max_tokens[^\d[]*\[\s*1\s*,\s*(\d+)\s*\]/i.exec(errorBody);
+  if (cap) {
+    const n = Number(cap[1]);
+    return n > 0 && n < requested ? n : null;
+  }
+  // Refused for size without saying the limit: try a smaller, common ceiling.
+  return /max_tokens|context length|too large/i.test(errorBody) && requested > 32768 ? 32768 : null;
+}
+
+function post(req: StreamRequest, maxTokens: number): Promise<Response> {
+  return fetch(messagesUrl(req.baseUrl), {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -48,18 +96,15 @@ export async function* streamMessage(req: StreamRequest): AsyncGenerator<StreamE
         description: t.description,
         input_schema: t.input_schema,
       })),
-      max_tokens: req.maxTokens,
+      max_tokens: maxTokens,
       stream: true,
     }),
     signal: req.signal,
   });
+}
 
-  if (!response.ok || !response.body) {
-    const body = await response.text().catch(() => "");
-    throw new Error(formatApiError(response.status, body));
-  }
-
-  const reader = response.body.getReader();
+async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<StreamEvent> {
+  const reader = body.getReader();
   const decoder = new TextDecoder("utf-8");
   let buffer = "";
 

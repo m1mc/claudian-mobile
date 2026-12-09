@@ -1,4 +1,4 @@
-import type { Density, EffortLevel } from "@/core/types";
+import type { Density, EffortLevel, OpenLocation } from "@/core/types";
 
 /** Languages the UI actually ships translations for. */
 export type Language = "en" | "zh-cn";
@@ -90,6 +90,8 @@ export interface Strings {
   agent: {
     unknownApiError: string;
     maxIterationsReached: (max: number) => string;
+    maxTokensReached: (max: number) => string;
+    networkError: (detail: string) => string;
   };
   api: {
     /** `detail` may be empty when the endpoint returned no usable body. */
@@ -139,6 +141,9 @@ export interface Strings {
     includeActiveNoteDesc: string;
     density: string;
     densityDesc: string;
+    openLocation: string;
+    openLocationDesc: string;
+    openLocationNames: Record<OpenLocation, string>;
     feishu: string;
     /** `name` may be empty when the profile fetch failed; still connected. */
     feishuDescConnected: (name: string) => string;

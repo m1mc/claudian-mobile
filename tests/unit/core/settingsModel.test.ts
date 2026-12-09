@@ -17,6 +17,7 @@ function settings(): AgentSettings {
     promptFolder: "claudian/system-prompts",
     instructionsFile: "",
     conversationFolder: "claudian/conversations",
+    openLocation: "auto",
     chatZoom: 1,
     includeActiveNote: true,
     density: "compact",
@@ -43,6 +44,9 @@ describe("applySettingValue", () => {
     const s = settings();
     expect(applySettingValue(s, "maxOutputTokens", "8000.7")).toBe(true);
     expect(s.maxOutputTokens).toBe(8000);
+    expect(applySettingValue(s, "maxOutputTokens", "0")).toBe(true);
+    expect(s.maxOutputTokens).toBe(0);
+    expect(applySettingValue(s, "maxOutputTokens", "-1")).toBe(false);
     expect(applySettingValue(s, "maxIterations", "0")).toBe(false);
     expect(applySettingValue(s, "maxIterations", "abc")).toBe(false);
     expect(s.maxIterations).toBe(25);
@@ -97,6 +101,16 @@ describe("prompt and history settings", () => {
     expect(s.instructionsFile).toBe("AGENTS.md");
     applySettingValue(s, "instructionsFile", "");
     expect(s.instructionsFile).toBe("");
+  });
+});
+
+describe("open location", () => {
+  it("accepts only the known locations", () => {
+    const s = settings();
+    expect(applySettingValue(s, "openLocation", "main")).toBe(true);
+    expect(s.openLocation).toBe("main");
+    expect(applySettingValue(s, "openLocation", "left")).toBe(false);
+    expect(s.openLocation).toBe("main");
   });
 });
 

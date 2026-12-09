@@ -75,6 +75,12 @@ export const en: Strings = {
   agent: {
     unknownApiError: "Unknown API error.",
     maxIterationsReached: (max) => `Stopped after reaching the maximum of ${max} tool-use iterations.`,
+    maxTokensReached: (max) =>
+      `The reply was cut off at the output limit (${max} tokens, thinking included). ` +
+      `Send "continue", or raise the limit or lower the effort in the chat options.`,
+    networkError: (detail) =>
+      `The connection was lost (${detail}). iOS drops requests when the screen locks or Obsidian goes to ` +
+      `the background; the server may also be unreachable. What arrived so far is kept; send again to continue.`,
   },
   api: {
     error: (status, type, detail) =>
@@ -123,8 +129,10 @@ export const en: Strings = {
     effort: "Reasoning effort",
     effortDesc:
       "Sent as output_config.effort, which controls how much the model thinks before answering.",
-    maxOutputTokens: "Max output tokens",
-    maxOutputTokensDesc: "Upper bound on tokens the model can generate per turn.",
+    maxOutputTokens: "Max output tokens (0 = automatic)",
+    maxOutputTokensDesc:
+      "Upper bound on tokens the model can generate per turn, thinking included. 0 lets the model decide " +
+      "when to stop: a 131072-token safety ceiling is sent, lowered automatically if the endpoint refuses it.",
     maxIterations: "Max tool-use iterations",
     maxIterationsDesc: "Safety cap on how many tool-call round-trips a single reply can make.",
     systemPrompt: "System prompt",
@@ -145,6 +153,11 @@ export const en: Strings = {
       "read_note when needed. The note chip above the input leaves it out of a single message.",
     density: "Layout",
     densityDesc: "Spacing of the chat view. Compact fits more on a phone screen.",
+    openLocation: "Open in",
+    openLocationDesc:
+      "Where the chat opens. The right sidebar by default (as Copilot does); automatic uses a full-screen " +
+      "main-area tab on phones and the right sidebar on tablets and desktop. Applies the next time the chat is opened.",
+    openLocationNames: { auto: "Automatic", sidebar: "Right sidebar", main: "Main area tab" },
     feishu: "Feishu",
     feishuDescConnected: (name) => (name ? `Connected as ${name}. ` : "Connected. ") + "Chat can search and read your Feishu cloud documents.",
     feishuDescDisconnected:

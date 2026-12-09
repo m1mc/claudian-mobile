@@ -227,7 +227,7 @@ export class OptionsPanel {
   private numberInput(control: HTMLElement, key: "maxOutputTokens" | "maxIterations"): void {
     const text = new TextComponent(control);
     text.inputEl.type = "number";
-    text.inputEl.min = "1";
+    text.inputEl.min = key === "maxOutputTokens" ? "0" : "1";
     text.inputEl.inputMode = "numeric";
     text.setValue(String(this.host.settings[key]));
     text.inputEl.addEventListener("change", () => {

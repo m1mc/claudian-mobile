@@ -1,6 +1,6 @@
 import { t } from "@/i18n";
 
-import { streamMessage } from "./AnthropicClient";
+import { AUTO_MAX_TOKENS, streamMessage } from "./AnthropicClient";
 import type {
   AgentEvent,
   AgentSettings,
@@ -100,7 +100,14 @@ export async function* runAgentLoop(
           case "error": {
             const detail = event.error.message || event.error.type || t().agent.unknownApiError;
             const showType = event.error.type && event.error.type !== detail;
+            const partial = salvageText(blocks);
+            if (partial.length > 0) {
+              const message: ConversationMessage = { role: "assistant", content: partial };
+              messages.push(message);
+              yield { type: "turn_complete", message };
+            }
             yield { type: "error", message: `${detail}${showType ? ` (${event.error.type})` : ""}` };
+            yield { type: "done", messages };
             return;
           }
           default:
@@ -108,8 +115,31 @@ export async function* runAgentLoop(
         }
       }
     } catch (err) {
-      if (signal.aborted) return;
-      yield { type: "error", message: err instanceof Error ? err.message : String(err) };
+      // Keep what already streamed (text only; a half-sent tool call is
+      // unusable) and every earlier step of this turn, so the transcript and
+      // history match what was shown and "continue" has something to go on.
+      const partial = salvageText(blocks);
+      if (partial.length > 0) {
+        const message: ConversationMessage = { role: "assistant", content: partial };
+        messages.push(message);
+        yield { type: "turn_complete", message };
+      }
+      if (!signal.aborted) yield { type: "error", message: describeError(err) };
+      yield { type: "done", messages };
+      return;
+    }
+
+    if (stopReason === "max_tokens") {
+      // Cut off mid-reply. A tool call cut off with it has incomplete input
+      // and no result to pair with it, which the next request would reject,
+      // so only the text is kept.
+      const message: ConversationMessage = { role: "assistant", content: salvageText(blocks) };
+      if (message.content.length > 0) {
+        messages.push(message);
+        yield { type: "turn_complete", message };
+      }
+      yield { type: "error", message: t().agent.maxTokensReached(settings.maxOutputTokens > 0 ? settings.maxOutputTokens : AUTO_MAX_TOKENS) };
+      yield { type: "done", messages };
       return;
     }
 
@@ -173,6 +203,23 @@ export async function* runAgentLoop(
     message: t().agent.maxIterationsReached(settings.maxIterations),
   };
   yield { type: "done", messages };
+}
+
+function salvageText(blocks: Map<number, PendingBlock>): ContentBlock[] {
+  return Array.from(blocks.values())
+    .filter((b) => b.type === "text" && b.text.length > 0)
+    .sort((a, b) => a.index - b.index)
+    .map((b) => ({ type: "text", text: b.text }));
+}
+
+/**
+ * WebKit reports any dropped or refused connection as a bare "Load failed"
+ * (Chromium: "Failed to fetch"), which says nothing useful on a phone.
+ */
+export function describeError(err: unknown): string {
+  const message = err instanceof Error ? err.message : String(err);
+  if (/^(Load failed|Failed to fetch|NetworkError\b)/i.test(message)) return t().agent.networkError(message);
+  return message;
 }
 
 function parseToolInput(partialJson: string): unknown {

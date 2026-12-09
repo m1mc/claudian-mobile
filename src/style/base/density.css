@@ -46,11 +46,11 @@
 }
 
 .claudian-mobile-view.is-compact .claudian-mobile-composer {
-  padding: var(--size-2-2) var(--size-4-2) calc(var(--size-2-2) + env(safe-area-inset-bottom, 0px));
+  padding: var(--size-2-2) var(--size-4-2);
 }
 
 .claudian-mobile-view.is-compact textarea.claudian-mobile-input {
-  min-height: 34px;
+  min-height: calc(4.2em + 2 * var(--size-2-3));
   padding: var(--size-2-3) var(--size-4-2);
 }
 

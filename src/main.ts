@@ -1,4 +1,4 @@
-import { Plugin, TFile, WorkspaceLeaf } from "obsidian";
+import { Platform, Plugin, TFile, WorkspaceLeaf } from "obsidian";
 
 import type { AgentSettings, RegisteredTool } from "@/core/types";
 import { clampChatZoom } from "@/core/settingsModel";
@@ -9,7 +9,7 @@ import {
   normalizeFolder,
   stripFrontmatter,
 } from "@/core/systemPrompt";
-import { DENSITIES, EFFORT_LEVELS } from "@/core/types";
+import { DENSITIES, EFFORT_LEVELS, OPEN_LOCATIONS } from "@/core/types";
 import { FeishuService } from "@/feishu/FeishuService";
 import { setLanguage, t } from "@/i18n";
 import { ConversationHistory } from "@/store/ConversationHistory";
@@ -133,14 +133,26 @@ export default class ClaudianMobilePlugin extends Plugin {
     // Views are torn down by Obsidian; ChatView.onClose() aborts any in-flight request.
   }
 
+  private chatOpensInMainArea(): boolean {
+    const location = this.settings.openLocation;
+    return location === "main" || (location === "auto" && Platform.isPhone);
+  }
+
   private async activateView(): Promise<void> {
     const { workspace } = this.app;
+    const inMainArea = this.chatOpensInMainArea();
     const existing = workspace.getLeavesOfType(VIEW_TYPE_CHAT)[0];
-    if (existing) {
+    // A chat restored from the saved layout (which iPhone and iPad share) may
+    // sit where this device should not show it; reopen it in the right place.
+    // The conversation lives in the data store, so nothing is lost.
+    if (existing && (existing.getRoot() === workspace.rightSplit) === !inMainArea) {
       await workspace.revealLeaf(existing);
       return;
     }
-    const leaf = workspace.getRightLeaf(false) ?? workspace.getLeaf(true);
+    existing?.detach();
+    const leaf = inMainArea
+      ? workspace.getLeaf("tab")
+      : (workspace.getRightLeaf(false) ?? workspace.getLeaf("tab"));
     await leaf.setViewState({ type: VIEW_TYPE_CHAT, active: true });
     await workspace.revealLeaf(leaf);
   }
@@ -158,12 +170,21 @@ export default class ClaudianMobilePlugin extends Plugin {
       this.settings.effort = DEFAULT_SETTINGS.effort;
     }
     this.settings.chatZoom = clampChatZoom(this.settings.chatZoom);
+    // 4096 was the default before 0.5.2 and, with thinking counted against
+    // it, cut replies off; data.json stores the default, so switch it once
+    // to the automatic limit.
+    if (this.settings.maxOutputTokens === 4096 && raw?.settings?.openLocation === undefined) {
+      this.settings.maxOutputTokens = DEFAULT_SETTINGS.maxOutputTokens;
+    }
     // Both fields are new in this version, so older data.json lacks them.
     if (typeof this.settings.includeActiveNote !== "boolean") {
       this.settings.includeActiveNote = DEFAULT_SETTINGS.includeActiveNote;
     }
     if (!DENSITIES.includes(this.settings.density)) {
       this.settings.density = DEFAULT_SETTINGS.density;
+    }
+    if (!OPEN_LOCATIONS.includes(this.settings.openLocation)) {
+      this.settings.openLocation = DEFAULT_SETTINGS.openLocation;
     }
     for (const key of ["systemPromptSource", "instructionsFile"] as const) {
       if (typeof this.settings[key] !== "string") this.settings[key] = "";

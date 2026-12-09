@@ -118,7 +118,7 @@ export class ChatView extends ItemView {
     this.contextRowEl = wrapper.createDiv({ cls: "claudian-mobile-context-row" });
     this.inputEl = wrapper.createEl("textarea", {
       cls: "claudian-mobile-input",
-      attr: { rows: "1" },
+      attr: { rows: "3" },
     });
     this.inputEl.addEventListener("input", () => this.autoResize());
     this.inputEl.addEventListener("keydown", (evt) => {
@@ -546,7 +546,9 @@ export class ChatView extends ItemView {
 
   private autoResize(): void {
     this.inputEl.setCssStyles({ height: "auto" });
-    this.inputEl.setCssStyles({ height: `${Math.min(this.inputEl.scrollHeight, 160)}px` });
+    // Same cap as the CSS max-height (40vh), which the inline height would otherwise override.
+    const cap = Math.round(window.innerHeight * 0.4);
+    this.inputEl.setCssStyles({ height: `${Math.min(this.inputEl.scrollHeight, cap)}px` });
   }
 
   private async renderHistory(): Promise<void> {

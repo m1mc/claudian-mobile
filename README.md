@@ -17,6 +17,9 @@ A minimal AI writing and knowledge agent for your Obsidian vault. It calls the A
 - The composer's options button opens a panel with every chat setting (model, reasoning effort, current-note attachment, layout, text size, output and tool-loop limits, endpoint, key, system prompt, language).
 - The open note can ride along with each message as a chip above the input. Only its vault path is sent; the model reads the note with `read_note` when the request needs it. Tap × on the chip to leave it out of one message, or turn the default off in the options.
 - Compact (default) and comfortable layouts.
+- Choose where the chat opens: the right sidebar (default), a main-area tab, or automatic (a full-screen tab on phones, the sidebar elsewhere).
+- The output limit defaults to automatic (0): the model decides when to stop, under a 131072-token safety ceiling that is lowered automatically if the endpoint refuses it.
+- A reply cut off at the output limit, or by a dropped connection, keeps what already arrived and says why, so "continue" picks up from there.
 - Conversation history: each conversation is saved after every reply as a Markdown note (default folder `claudian/conversations`), with a readable transcript and the exact message list in a hidden comment. The history button lists them; tap one to continue it, or delete it to the trash. Starting a new conversation no longer discards the old one.
 - System prompts: keep any number of prompts as notes in a folder (default `claudian/system-prompts`), pick one from the chat options, and view or edit it (or the built-in prompt) in a full-screen editor. A vault instructions file such as `AGENTS.md` can be appended to every prompt; it is off by default.
 - Interface available in English and Simplified Chinese; by default it follows Obsidian's own language.

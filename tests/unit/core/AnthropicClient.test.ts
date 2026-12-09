@@ -1,4 +1,12 @@
-import { DEFAULT_BASE_URL, fetchModels, streamMessage, testConnection, type StreamRequest } from "@/core/AnthropicClient";
+import {
+  AUTO_MAX_TOKENS,
+  DEFAULT_BASE_URL,
+  fetchModels,
+  fitMaxTokens,
+  streamMessage,
+  testConnection,
+  type StreamRequest,
+} from "@/core/AnthropicClient";
 
 function makeStreamResponse(chunks: string[]): Response {
   let index = 0;
@@ -282,5 +290,43 @@ describe("testConnection", () => {
     mockFetch(async () => makeStreamResponse([]));
 
     await expect(testConnection(opts)).rejects.toThrow();
+  });
+});
+
+describe("automatic output limit", () => {
+  const sglang =
+    '{"error":{"message":"Requested token count exceeds the model\'s maximum context length of 1048576 tokens. ' +
+    'You requested a total of 1179648 tokens: 1000 tokens from the input messages and 131072 tokens for the completion."}}';
+
+  it("fits the limit to what the endpoint says it allows", () => {
+    expect(fitMaxTokens(sglang, AUTO_MAX_TOKENS)).toBeNull(); // 1047576 left: more than asked, so not the cause
+    expect(fitMaxTokens(sglang.replace("1048576 tokens", "40000 tokens"), AUTO_MAX_TOKENS)).toBe(39000);
+    expect(
+      fitMaxTokens(
+        "This model's maximum context length is 32768 tokens. However, you requested 140000 tokens (8928 in the messages, 131072 in the completion).",
+        AUTO_MAX_TOKENS,
+      ),
+    ).toBe(23840);
+    expect(fitMaxTokens('{"error":{"message":"max_tokens: 131072 > 64000, which is the maximum allowed number of output tokens"}}', AUTO_MAX_TOKENS)).toBe(64000);
+    expect(fitMaxTokens('{"error":{"message":"Invalid max_tokens value, the valid range of max_tokens is [1, 8192]"}}', AUTO_MAX_TOKENS)).toBe(8192);
+    expect(fitMaxTokens('{"error":{"message":"max_tokens is too large"}}', AUTO_MAX_TOKENS)).toBe(32768);
+    expect(fitMaxTokens('{"error":{"message":"invalid x-api-key"}}', AUTO_MAX_TOKENS)).toBeNull();
+  });
+
+  it("sends the ceiling, then retries once with a fitted limit", async () => {
+    const refused = { ok: false, status: 400, body: null, text: async () => sglang.replace("1048576 tokens", "40000 tokens") } as unknown as Response;
+    const fetchMock = mockFetch(async () => refused);
+    fetchMock.mockImplementationOnce(async () => refused).mockImplementationOnce(async () => makeStreamResponse([]));
+    const events = [];
+    for await (const event of streamMessage({ ...baseReq, maxTokens: 0 })) events.push(event);
+    expect(events).toEqual([]);
+    const sent = fetchMock.mock.calls.map((c) => JSON.parse((c[1] as RequestInit).body as string).max_tokens);
+    expect(sent).toEqual([AUTO_MAX_TOKENS, 39000]);
+  });
+
+  it("does not retry a fixed limit", async () => {
+    const fetchMock = mockFetch(async () => ({ ok: false, status: 400, body: null, text: async () => sglang }) as unknown as Response);
+    await expect(streamMessage({ ...baseReq, maxTokens: 500 }).next()).rejects.toThrow();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

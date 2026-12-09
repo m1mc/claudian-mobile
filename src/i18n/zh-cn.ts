@@ -75,6 +75,11 @@ export const zhCn: Strings = {
   agent: {
     unknownApiError: "未知的 API 错误。",
     maxIterationsReached: (max) => `已达到 ${max} 轮工具调用上限，已停止。`,
+    maxTokensReached: (max) =>
+      `回复达到输出上限（${max} tokens，含思考过程）被截断。可发送"继续"，或在聊天选项里调高上限、降低思考强度。`,
+    networkError: (detail) =>
+      `连接中断（${detail}）。iOS 在锁屏或 Obsidian 切到后台时会断开请求；也可能是服务器暂时无法访问。` +
+      `已收到的内容已保留，重新发送即可继续。`,
   },
   api: {
     error: (status, type, detail) =>
@@ -117,8 +122,10 @@ export const zhCn: Strings = {
     testFailed: (model, detail) => `${model} 不可用：${detail}`,
     effort: "思考强度",
     effortDesc: "以 output_config.effort 发送，用于控制模型回答前思考的多少。",
-    maxOutputTokens: "单轮最大输出 token 数",
-    maxOutputTokensDesc: "模型每轮回复可生成的 token 数量上限。",
+    maxOutputTokens: "单轮输出上限（0 = 自动）",
+    maxOutputTokensDesc:
+      "模型每轮回复可生成的 token 数量上限，含思考过程。填 0 由模型自己决定何时结束：" +
+      "只发送 131072 作为保险上限，接口不接受时自动调低。",
     maxIterations: "工具调用最大轮次",
     maxIterationsDesc: "单次回复最多可以进行多少轮工具调用的安全上限。",
     systemPrompt: "系统提示词",
@@ -134,6 +141,11 @@ export const zhCn: Strings = {
       "输入框上方的笔记标签可以对单条消息取消附带。",
     density: "布局",
     densityDesc: "对话界面的间距。紧凑布局在手机屏幕上能显示更多内容。",
+    openLocation: "打开位置",
+    openLocationDesc:
+      "对话视图在哪里打开。默认右侧边栏（与 Copilot 相同）；自动：手机上作为主区域标签页全屏打开，平板和电脑上在右侧边栏。" +
+      "改动在下次打开时生效。",
+    openLocationNames: { auto: "自动", sidebar: "右侧边栏", main: "主区域标签页" },
     feishu: "飞书",
     feishuDescConnected: (name) => (name ? `已连接（${name}）。` : "已连接。") + "对话中可以搜索并阅读你的飞书云文档。",
     feishuDescDisconnected:

@@ -5,7 +5,7 @@ import { DEFAULT_BASE_URL, fetchModels, testConnection } from "@/core/AnthropicC
 import { applySettingValue, parseModelOptions } from "@/core/settingsModel";
 import { DEFAULT_CONVERSATION_FOLDER, DEFAULT_PROMPT_FOLDER } from "@/core/systemPrompt";
 import type { AgentSettings, EffortLevel } from "@/core/types";
-import { DENSITIES, EFFORT_LEVELS } from "@/core/types";
+import { DENSITIES, EFFORT_LEVELS, OPEN_LOCATIONS } from "@/core/types";
 import type { FeishuService } from "@/feishu/FeishuService";
 import { DEFAULT_TIKHUB_BASE_URL } from "@/tikhub/api";
 import { LANGUAGE_NAMES, LANGUAGE_SETTINGS, setLanguage, t } from "@/i18n";
@@ -32,7 +32,8 @@ export const DEFAULT_SETTINGS: AgentSettings = {
   model: "deepseek-chat",
   modelOptions: [...MODEL_SUGGESTIONS],
   effort: "high",
-  maxOutputTokens: 4096,
+  // 0 = automatic: the model decides when to stop (see AUTO_MAX_TOKENS).
+  maxOutputTokens: 0,
   maxIterations: 25,
   systemPrompt: DEFAULT_SYSTEM_PROMPT,
   systemPromptSource: "",
@@ -42,6 +43,8 @@ export const DEFAULT_SETTINGS: AgentSettings = {
   chatZoom: 1,
   includeActiveNote: true,
   density: "compact",
+  // Right sidebar on every device, like Copilot's default open area.
+  openLocation: "sidebar",
   feishu: null,
   tikhubApiKey: "",
   tikhubBaseUrl: DEFAULT_TIKHUB_BASE_URL,
@@ -90,6 +93,8 @@ export class ClaudianMobileSettingsTab extends PluginSettingTab {
     for (const level of EFFORT_LEVELS) {
       effortOptions[level] = t().chat.effortNames[level];
     }
+    const openLocationOptions: Record<string, string> = {};
+    for (const location of OPEN_LOCATIONS) openLocationOptions[location] = s.openLocationNames[location];
     const densityOptions: Record<string, string> = {};
     for (const density of DENSITIES) {
       densityOptions[density] = t().chat.densityNames[density];
@@ -141,7 +146,7 @@ export class ClaudianMobileSettingsTab extends PluginSettingTab {
       {
         name: s.maxOutputTokens,
         desc: s.maxOutputTokensDesc,
-        control: { type: "number", key: "maxOutputTokens", min: 1, step: 1 },
+        control: { type: "number", key: "maxOutputTokens", min: 0, step: 1 },
       },
       {
         name: s.maxIterations,
@@ -176,6 +181,11 @@ export class ClaudianMobileSettingsTab extends PluginSettingTab {
         name: s.density,
         desc: s.densityDesc,
         control: { type: "dropdown", key: "density", options: densityOptions },
+      },
+      {
+        name: s.openLocation,
+        desc: s.openLocationDesc,
+        control: { type: "dropdown", key: "openLocation", options: openLocationOptions },
       },
       {
         // Static desc keeps the entry findable via settings search; the
@@ -243,6 +253,7 @@ export class ClaudianMobileSettingsTab extends PluginSettingTab {
       case "conversationFolder":
       case "includeActiveNote":
       case "density":
+      case "openLocation":
         if (!applySettingValue(settings, key, value)) return;
         break;
       default:
@@ -515,7 +526,7 @@ export class ClaudianMobileSettingsTab extends PluginSettingTab {
         text.inputEl.type = "number";
         text.setValue(String(this.host.settings.maxOutputTokens)).onChange(async (value) => {
           const n = Number(value);
-          if (Number.isFinite(n) && n > 0) {
+          if (Number.isFinite(n) && n >= 0) {
             this.host.settings.maxOutputTokens = Math.floor(n);
             await this.host.saveSettings();
           }
@@ -581,6 +592,16 @@ export class ClaudianMobileSettingsTab extends PluginSettingTab {
         }
         dropdown.setValue(this.host.settings.density).onChange(async (value) => {
           if (applySettingValue(this.host.settings, "density", value)) await this.host.saveSettings();
+        });
+      });
+
+    new Setting(containerEl)
+      .setName(s.openLocation)
+      .setDesc(s.openLocationDesc)
+      .addDropdown((dropdown) => {
+        for (const location of OPEN_LOCATIONS) dropdown.addOption(location, s.openLocationNames[location]);
+        dropdown.setValue(this.host.settings.openLocation).onChange(async (value) => {
+          if (applySettingValue(this.host.settings, "openLocation", value)) await this.host.saveSettings();
         });
       });
 
