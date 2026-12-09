@@ -1,4 +1,4 @@
-import { activeConnection, choiceKey, modelChoices, normalizeProviders, parseChoiceKey } from "@/core/providers";
+import { activeConnection, choiceKey, choiceLabel, modelChoices, normalizeProviders, parseChoiceKey } from "@/core/providers";
 import { retryDelayMs } from "@/core/http";
 import { toAnthropicMessages } from "@/core/AnthropicClient";
 import type { AgentSettings } from "@/core/types";
@@ -33,6 +33,14 @@ describe("providers", () => {
     ]);
     expect(parseChoiceKey(choiceKey(choices[2]))).toEqual(choices[2]);
     expect(parseChoiceKey("legacy-model")).toEqual({ providerId: "", model: "legacy-model" });
+  });
+
+  it("labels a model by name, naming the service only when the name is shared", () => {
+    const s = settings({ providers: [{ ...gemini, models: ["flash", "qwen"] }] });
+    const choices = modelChoices(s);
+    expect(choiceLabel(s, choices, { providerId: "g", model: "flash" })).toBe("flash");
+    expect(choiceLabel(s, choices, { providerId: "g", model: "qwen" })).toBe("qwen · Gemini");
+    expect(choiceLabel(s, choices, { providerId: "", model: "qwen" })).toBe("qwen · local");
   });
 
   it("drops malformed provider entries", () => {

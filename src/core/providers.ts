@@ -68,6 +68,15 @@ export function providerLabel(settings: AgentSettings, providerId: string): stri
   }
 }
 
+/**
+ * A choice's label in model lists: the model name alone, to save space; the
+ * service is added only when another service offers the same model name.
+ */
+export function choiceLabel(settings: AgentSettings, choices: ModelChoice[], choice: ModelChoice): string {
+  const shared = choices.some((other) => other.model === choice.model && other.providerId !== choice.providerId);
+  return shared ? `${choice.model} · ${providerLabel(settings, choice.providerId)}` : choice.model;
+}
+
 /** Encodes a choice as one string, for dropdowns. */
 export function choiceKey(choice: ModelChoice): string {
   return `${choice.providerId}\n${choice.model}`;

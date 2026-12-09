@@ -11,7 +11,7 @@ import {
 } from "@/core/noteContext";
 import { frontmatterOf, stripFrontmatter } from "@/core/systemPrompt";
 import type { ModelChoice } from "@/core/providers";
-import { activeConnection, activeProviderId, modelChoices, providerLabel } from "@/core/providers";
+import { activeConnection, activeProviderId, choiceLabel, modelChoices } from "@/core/providers";
 import { clampChatZoom } from "@/core/settingsModel";
 import type { ContentBlock, ConversationMessage } from "@/core/types";
 import { EFFORT_LEVELS } from "@/core/types";
@@ -105,10 +105,8 @@ export class ChatView extends ItemView {
       get settings() {
         return plugin.settings;
       },
-      modelChoices: () => this.modelChoices(),
       saveSettings: () => this.plugin.saveSettings(),
       applyChatZoom: () => this.applyChatZoom(),
-      onLanguageChanged: () => this.plugin.onLanguageChanged(),
       openSettingsTab: () => this.plugin.openSettingsTab(),
       promptChoices: () => this.promptChoices(),
       editPrompt: () => void this.editPrompt(),
@@ -450,21 +448,16 @@ export class ChatView extends ItemView {
     const settings = this.plugin.settings;
     const menu = new Menu();
     const choices = this.modelChoices();
-    // With one service the old single "Model" heading; with several, one heading per service.
-    const grouped = settings.providers.length > 0;
-    if (!grouped) menu.addItem((item) => item.setTitle(t().chat.modelMenuTitle).setIsLabel(true));
+    // One "Model" heading; services are only separated, not named, to save space.
+    menu.addItem((item) => item.setTitle(t().chat.modelMenuTitle).setIsLabel(true));
     const active = activeProviderId(settings);
-    let heading: string | null = null;
+    let group: string | null = null;
     for (const choice of choices) {
-      if (grouped && choice.providerId !== heading) {
-        if (heading !== null) menu.addSeparator();
-        heading = choice.providerId;
-        const label = providerLabel(settings, choice.providerId);
-        menu.addItem((item) => item.setTitle(label).setIsLabel(true));
-      }
+      if (group !== null && choice.providerId !== group) menu.addSeparator();
+      group = choice.providerId;
       menu.addItem((item) =>
         item
-          .setTitle(choice.model)
+          .setTitle(choiceLabel(settings, choices, choice))
           .setChecked(choice.providerId === active && choice.model === settings.model)
           .onClick(() => void this.applySettingChange(() => {
             settings.providerId = choice.providerId;

@@ -5,17 +5,23 @@
 
 .claudian-mobile-options {
   position: absolute;
-  left: var(--size-4-2);
-  right: var(--size-4-2);
+  /* Full composer width; corners, border and shadow follow Obsidian's menus. */
+  left: 0;
+  right: 0;
   bottom: calc(100% - var(--size-2-2));
   z-index: var(--layer-popover);
   display: flex;
   flex-direction: column;
   max-height: min(70vh, 560px);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 10px;
-  background: var(--background-primary);
-  box-shadow: var(--shadow-l);
+  border: var(--menu-border-width, 1px) solid var(--menu-border-color, var(--background-modifier-border));
+  border-radius: var(--menu-radius, 10px);
+  /* The theme's background painted over an opaque base: themes such as
+     Transparent set --background-primary to transparent, which left the
+     transcript showing through the popover. */
+  background:
+    linear-gradient(var(--background-primary), var(--background-primary)),
+    var(--color-base-00);
+  box-shadow: var(--menu-shadow, var(--shadow-l));
   overflow: hidden;
 }
 
@@ -75,18 +81,6 @@
   max-width: 220px;
   height: 30px;
   font-size: var(--font-ui-small);
-}
-
-.claudian-mobile-options-control input[type="number"] {
-  max-width: 96px;
-  text-align: right;
-}
-
-.claudian-mobile-options-row.is-stacked .claudian-mobile-options-control textarea {
-  width: 100%;
-  min-height: 60px;
-  font-size: var(--font-ui-small);
-  resize: vertical;
 }
 
 .claudian-mobile-options-segmented {
