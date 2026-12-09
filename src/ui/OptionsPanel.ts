@@ -1,5 +1,7 @@
 import { DropdownComponent, setIcon, TextComponent, ToggleComponent } from "obsidian";
 
+import type { ModelChoice } from "@/core/providers";
+import { activeProviderId, choiceKey, parseChoiceKey, providerLabel } from "@/core/providers";
 import { applySettingValue, clampChatZoom } from "@/core/settingsModel";
 import type { EditableSettingKey } from "@/core/settingsModel";
 import type { AgentSettings } from "@/core/types";
@@ -10,8 +12,8 @@ import type { LanguageSetting } from "@/i18n";
 /** What the panel needs from the chat view that hosts it. */
 export interface OptionsPanelHost {
   readonly settings: AgentSettings;
-  /** Model ids offered by the model picker (configured list plus the active one). */
-  modelChoices(): string[];
+  /** Models offered by the model picker: every service's list plus the active one. */
+  modelChoices(): ModelChoice[];
   /** Persists settings and re-labels every open chat view. */
   saveSettings(): Promise<void>;
   /** Applies the transcript zoom immediately, before the save lands. */
@@ -91,10 +93,21 @@ export class OptionsPanel {
 
     // Model
     const models = this.host.modelChoices();
+    const grouped = settings.providers.length > 0;
     this.row(list, s.model, (control) => {
       const dropdown = new DropdownComponent(control);
-      for (const model of models) dropdown.addOption(model, model);
-      dropdown.setValue(settings.model).onChange((value) => void this.update("model", value));
+      for (const choice of models) {
+        const label = grouped ? `${providerLabel(settings, choice.providerId)} · ${choice.model}` : choice.model;
+        dropdown.addOption(choiceKey(choice), label);
+      }
+      dropdown
+        .setValue(choiceKey({ providerId: activeProviderId(settings), model: settings.model }))
+        .onChange(async (value) => {
+          const choice = parseChoiceKey(value);
+          settings.providerId = choice.providerId;
+          settings.model = choice.model;
+          await this.host.saveSettings();
+        });
     });
 
     // Reasoning effort

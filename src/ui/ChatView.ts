@@ -10,6 +10,8 @@ import {
   parseNoteContext,
 } from "@/core/noteContext";
 import { frontmatterOf, stripFrontmatter } from "@/core/systemPrompt";
+import type { ModelChoice } from "@/core/providers";
+import { activeConnection, activeProviderId, modelChoices, providerLabel } from "@/core/providers";
 import { clampChatZoom } from "@/core/settingsModel";
 import type { ContentBlock, ConversationMessage } from "@/core/types";
 import { EFFORT_LEVELS } from "@/core/types";
@@ -439,24 +441,34 @@ export class ChatView extends ItemView {
     this.updateWelcome();
   }
 
-  /** Model ids offered by the chip: the configured list, plus whatever is active. */
-  private modelChoices(): string[] {
-    const options = this.plugin.settings.modelOptions;
-    const current = this.plugin.settings.model;
-    return current && !options.includes(current) ? [current, ...options] : options;
+  /** Models offered by the chip: every service's list, plus whatever is active. */
+  private modelChoices(): ModelChoice[] {
+    return modelChoices(this.plugin.settings);
   }
 
   private openModelMenu(evt: MouseEvent): void {
-    const strings = t().chat;
+    const settings = this.plugin.settings;
     const menu = new Menu();
-    menu.addItem((item) => item.setTitle(strings.modelMenuTitle).setIsLabel(true));
-    for (const model of this.modelChoices()) {
+    const choices = this.modelChoices();
+    // With one service the old single "Model" heading; with several, one heading per service.
+    const grouped = settings.providers.length > 0;
+    if (!grouped) menu.addItem((item) => item.setTitle(t().chat.modelMenuTitle).setIsLabel(true));
+    const active = activeProviderId(settings);
+    let heading: string | null = null;
+    for (const choice of choices) {
+      if (grouped && choice.providerId !== heading) {
+        if (heading !== null) menu.addSeparator();
+        heading = choice.providerId;
+        const label = providerLabel(settings, choice.providerId);
+        menu.addItem((item) => item.setTitle(label).setIsLabel(true));
+      }
       menu.addItem((item) =>
         item
-          .setTitle(model)
-          .setChecked(model === this.plugin.settings.model)
+          .setTitle(choice.model)
+          .setChecked(choice.providerId === active && choice.model === settings.model)
           .onClick(() => void this.applySettingChange(() => {
-            this.plugin.settings.model = model;
+            settings.providerId = choice.providerId;
+            settings.model = choice.model;
           })),
       );
     }
@@ -640,7 +652,7 @@ export class ChatView extends ItemView {
     if (this.isStreaming) return;
     const text = this.inputEl.value.trim();
     if (!text) return;
-    if (!this.plugin.settings.apiKey) {
+    if (!activeConnection(this.plugin.settings).apiKey) {
       new Notice(t().chat.missingApiKey);
       return;
     }

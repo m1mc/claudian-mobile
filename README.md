@@ -26,6 +26,7 @@ A minimal AI writing and knowledge agent for your Obsidian vault. It calls the A
 - Interface available in English and Simplified Chinese; by default it follows Obsidian's own language.
 - All paths are normalized and confined to the vault; the plugin cannot read or write outside it.
 - Works with any endpoint that implements the Anthropic `/v1/messages` streaming API, so you can point it at a proxy or a compatible third-party gateway.
+- **Other services** (Settings → Other services) adds more endpoints next to the main one, in either the Anthropic Messages or the OpenAI Chat Completions format, with a Gemini (Google AI Studio) preset. Their models appear in the same model menu, grouped by service, and you can switch mid-conversation. Requests a service answers with 429 or 503 (common on free tiers) are retried briefly before an error is shown.
 
 ## Requirements and network use
 
@@ -33,6 +34,7 @@ This plugin requires an account with a third-party AI provider:
 
 - By default it sends your prompts, and the content of the notes the agent reads or edits, to the **Anthropic API** (`https://api.anthropic.com`) using an API key you supply. See Anthropic's [privacy policy](https://www.anthropic.com/legal/privacy) and [terms](https://www.anthropic.com/legal/consumer-terms).
 - If you change **Base URL** in the settings, requests go to that endpoint instead. Whatever you point it at receives the same data.
+- Each service under **Other services** receives the same data when one of its models is selected. Free API tiers may use what you send to train models; check the service's terms (for Gemini, the [Gemini API terms](https://ai.google.dev/gemini-api/terms)).
 - No other network requests are made. There is no telemetry.
 - Saved conversations are ordinary notes in your vault, so they travel with whatever syncs it. Exclude the history folder (and this plugin's `data.json`) from Git or other sync if you don't want them shared.
 - Usage of the API is billed to your own account by your provider.

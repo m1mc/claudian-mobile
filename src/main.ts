@@ -1,6 +1,7 @@
 import { Platform, Plugin, TFile, WorkspaceLeaf } from "obsidian";
 
 import type { AgentSettings, RegisteredTool } from "@/core/types";
+import { findProvider, normalizeProviders } from "@/core/providers";
 import { clampChatZoom } from "@/core/settingsModel";
 import {
   composeSystemPrompt,
@@ -166,6 +167,10 @@ export default class ClaudianMobilePlugin extends Plugin {
     if (!Array.isArray(this.settings.modelOptions)) {
       this.settings.modelOptions = [...DEFAULT_SETTINGS.modelOptions];
     }
+    this.settings.providers = normalizeProviders(this.settings.providers);
+    if (typeof this.settings.providerId !== "string" || !findProvider(this.settings, this.settings.providerId)) {
+      this.settings.providerId = "";
+    }
     if (!EFFORT_LEVELS.includes(this.settings.effort)) {
       this.settings.effort = DEFAULT_SETTINGS.effort;
     }
@@ -201,6 +206,16 @@ export default class ClaudianMobilePlugin extends Plugin {
       this.settings.feishu = null;
     }
     setLanguage(this.settings.language);
+  }
+
+  /**
+   * data.json changed on disk, e.g. synced from another device: use its
+   * settings now instead of overwriting them with this device's copy on the
+   * next save.
+   */
+  async onExternalSettingsChange(): Promise<void> {
+    await this.loadSettings();
+    this.refreshChatViews();
   }
 
   async saveSettings(): Promise<void> {

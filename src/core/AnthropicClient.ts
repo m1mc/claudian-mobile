@@ -1,6 +1,8 @@
 import { t } from "@/i18n";
 
-import type { ConversationMessage, EffortLevel, StreamEvent, ToolDefinition } from "./types";
+import { formatApiError, sendWithRetry } from "./http";
+import { streamChatCompletion } from "./OpenAIClient";
+import type { ConversationMessage, EffortLevel, ProviderFormat, StreamEvent, ToolDefinition } from "./types";
 
 export const DEFAULT_BASE_URL = "https://api.deepseek.com/anthropic";
 const API_VERSION = "2023-06-01";
@@ -78,7 +80,7 @@ export function fitMaxTokens(errorBody: string, requested: number): number | nul
 }
 
 function post(req: StreamRequest, maxTokens: number): Promise<Response> {
-  return fetch(messagesUrl(req.baseUrl), {
+  return sendWithRetry(() => fetch(messagesUrl(req.baseUrl), {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -90,7 +92,7 @@ function post(req: StreamRequest, maxTokens: number): Promise<Response> {
       model: req.model,
       output_config: { effort: req.effort },
       system: req.system,
-      messages: req.messages,
+      messages: toAnthropicMessages(req.messages),
       tools: req.tools.map((t) => ({
         name: t.name,
         description: t.description,
@@ -100,7 +102,18 @@ function post(req: StreamRequest, maxTokens: number): Promise<Response> {
       stream: true,
     }),
     signal: req.signal,
-  });
+  }), req.signal);
+}
+
+/** Drops fields only other formats understand (providerData), which the Messages API would reject. */
+export function toAnthropicMessages(messages: ConversationMessage[]): ConversationMessage[] {
+  return messages.map((msg) => ({
+    role: msg.role,
+    content: msg.content.map((block) => {
+      if (block.type !== "tool_use" || !block.providerData) return block;
+      return { type: block.type, id: block.id, name: block.name, input: block.input };
+    }),
+  }));
 }
 
 async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<StreamEvent> {
@@ -131,37 +144,6 @@ async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<Str
   } finally {
     reader.releaseLock();
   }
-}
-
-interface ApiErrorBody {
-  error?: {
-    type?: string;
-    message?: string | null;
-    code?: string | null;
-  };
-  message?: string | null;
-}
-
-/**
- * Builds a readable error message from a non-ok HTTP response. Both
- * Anthropic's error shape ({type, error: {type, message}}) and common
- * OpenAI-compatible proxy shapes ({error: {message, type, code}}) are
- * handled, since Base URL can point at a third-party gateway.
- */
-function formatApiError(status: number, bodyText: string): string {
-  try {
-    const parsed = JSON.parse(bodyText) as ApiErrorBody;
-    const err = parsed.error;
-    const detail = err?.message ?? parsed.message ?? err?.code ?? undefined;
-    const type = err?.type;
-    if (detail || type) {
-      return t().api.error(status, type, detail ?? t().api.noDetail);
-    }
-  } catch {
-    // Body wasn't JSON — fall through to the raw text below.
-  }
-  const trimmed = bodyText.trim();
-  return t().api.error(status, undefined, trimmed.slice(0, 500));
 }
 
 function parseSseEvent(rawEvent: string): StreamEvent | null {
@@ -268,6 +250,8 @@ function parseModelList(bodyText: string): string[] | null {
  * so the test costs next to nothing.
  */
 export async function testConnection(opts: {
+  /** Defaults to the Anthropic Messages format. */
+  format?: ProviderFormat;
   apiKey: string;
   baseUrl: string;
   model: string;
@@ -277,7 +261,7 @@ export async function testConnection(opts: {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), opts.timeoutMs ?? 30_000);
   try {
-    const stream = streamMessage({
+    const stream = (opts.format === "openai" ? streamChatCompletion : streamMessage)({
       apiKey: opts.apiKey,
       baseUrl: opts.baseUrl,
       model: opts.model,

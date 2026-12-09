@@ -11,6 +11,7 @@ import { DEFAULT_TIKHUB_BASE_URL } from "@/tikhub/api";
 import { LANGUAGE_NAMES, LANGUAGE_SETTINGS, setLanguage, t } from "@/i18n";
 import type { LanguageSetting } from "@/i18n";
 import { ModelTestModal } from "@/ui/ModelTestModal";
+import { ProvidersModal } from "@/ui/ProvidersModal";
 
 /** The built-in prompt. Existing installs keep their saved text; "Reset to default" restores this. */
 export const DEFAULT_SYSTEM_PROMPT = [
@@ -31,6 +32,8 @@ export const DEFAULT_SETTINGS: AgentSettings = {
   baseUrl: DEFAULT_BASE_URL,
   model: "deepseek-chat",
   modelOptions: [...MODEL_SUGGESTIONS],
+  providers: [],
+  providerId: "",
   effort: "high",
   // 0 = automatic: the model decides when to stop (see AUTO_MAX_TOKENS).
   maxOutputTokens: 0,
@@ -137,6 +140,11 @@ export class ClaudianMobileSettingsTab extends PluginSettingTab {
         name: s.testConnection,
         desc: s.testConnectionDesc,
         render: (setting: Setting) => this.configureTestButton(setting),
+      },
+      {
+        name: s.providers,
+        desc: s.providersDesc(this.host.settings.providers.length),
+        render: (setting: Setting) => this.configureProvidersSetting(setting),
       },
       {
         name: s.effort,
@@ -384,7 +392,8 @@ export class ClaudianMobileSettingsTab extends PluginSettingTab {
           new Notice(t().chat.missingApiKey);
           return;
         }
-        const current = settings.model.trim();
+        // The active model may belong to another service; test only this one's.
+        const current = settings.providerId ? "" : settings.model.trim();
         const models = mergeModelOptions(current ? [current] : [], settings.modelOptions);
         if (models.length === 0) {
           new Notice(t().chat.modelUnset);
@@ -400,6 +409,16 @@ export class ClaudianMobileSettingsTab extends PluginSettingTab {
         ).open();
       });
     });
+  }
+
+  /** "Other services" row: a count in the description and a button to the editor. */
+  private configureProvidersSetting(setting: Setting): void {
+    setting.setDesc(t().settings.providersDesc(this.host.settings.providers.length));
+    setting.addButton((button) =>
+      button.setButtonText(t().settings.providersManage).onClick(() => {
+        new ProvidersModal(this.app, this.host, () => this.refresh()).open();
+      }),
+    );
   }
 
   /**
@@ -505,6 +524,8 @@ export class ClaudianMobileSettingsTab extends PluginSettingTab {
       .setName(s.testConnection)
       .setDesc(s.testConnectionDesc)
       .then((setting) => this.configureTestButton(setting));
+
+    new Setting(containerEl).setName(s.providers).then((setting) => this.configureProvidersSetting(setting));
 
     new Setting(containerEl)
       .setName(s.effort)

@@ -1,7 +1,10 @@
 import { t } from "@/i18n";
 
 import { AUTO_MAX_TOKENS, streamMessage } from "./AnthropicClient";
+import { sleep } from "./http";
 import { buildResumeBlock } from "./noteContext";
+import { streamChatCompletion } from "./OpenAIClient";
+import { activeConnection } from "./providers";
 import type {
   AgentEvent,
   AgentSettings,
@@ -22,6 +25,7 @@ interface PendingBlock {
   text: string;
   toolId?: string;
   toolName?: string;
+  providerData?: Record<string, unknown>;
   partialJson: string;
 }
 
@@ -39,6 +43,8 @@ export async function* runAgentLoop(
 ): AsyncGenerator<AgentEvent> {
   const messages: ConversationMessage[] = [...history];
   const toolDefinitions = Array.from(tools.values()).map((t) => t.definition);
+  const connection = activeConnection(settings);
+  const stream = connection.format === "openai" ? streamChatCompletion : streamMessage;
 
   let resumes = 0;
   for (let iteration = 0; iteration < settings.maxIterations; iteration++) {
@@ -48,10 +54,10 @@ export async function* runAgentLoop(
     let stopReason: string | null = null;
 
     try {
-      for await (const event of streamMessage({
-        apiKey: settings.apiKey,
-        baseUrl: settings.baseUrl,
-        model: settings.model,
+      for await (const event of stream({
+        apiKey: connection.apiKey,
+        baseUrl: connection.baseUrl,
+        model: connection.model,
         effort: settings.effort,
         system: settings.systemPrompt,
         messages,
@@ -76,6 +82,7 @@ export async function* runAgentLoop(
                 text: "",
                 toolId: cb.id,
                 toolName: cb.name,
+                providerData: isRecord(cb.provider_data) ? cb.provider_data : undefined,
                 partialJson: "",
               });
               yield { type: "tool_use_start", id: cb.id, name: cb.name };
@@ -136,7 +143,7 @@ export async function* runAgentLoop(
         resumes++;
         if (partial.length > 0) messages.push({ role: "user", content: [buildResumeBlock()] });
         yield { type: "notice", message: t().agent.resuming(resumes, MAX_AUTO_RESUMES) };
-        if (await delay(RESUME_DELAY_MS, signal)) {
+        if (await sleep(RESUME_DELAY_MS, signal)) {
           iteration--; // a retry is not another tool round
           continue;
         }
@@ -175,6 +182,7 @@ export async function* runAgentLoop(
           name: pending.toolName!,
           input,
         };
+        if (pending.providerData) toolUse.providerData = pending.providerData;
         assistantContent.push(toolUse);
         toolUses.push(toolUse);
         yield { type: "tool_use_input", id: toolUse.id, input };
@@ -243,22 +251,6 @@ function isNetworkError(err: unknown): boolean {
   return /^(Load failed|Failed to fetch|NetworkError\b|network connection was lost)/i.test(message);
 }
 
-/** Resolves true after `ms`, or false as soon as `signal` aborts. */
-function delay(ms: number, signal: AbortSignal): Promise<boolean> {
-  return new Promise((resolve) => {
-    if (signal.aborted) return resolve(false);
-    const timer = window.setTimeout(() => {
-      signal.removeEventListener("abort", onAbort);
-      resolve(true);
-    }, ms);
-    const onAbort = () => {
-      window.clearTimeout(timer);
-      resolve(false);
-    };
-    signal.addEventListener("abort", onAbort, { once: true });
-  });
-}
-
 function parseToolInput(partialJson: string): unknown {
   if (!partialJson.trim()) return {};
   try {
@@ -274,4 +266,8 @@ function truncate(content: string): string {
     content.slice(0, MAX_TOOL_RESULT_CHARS) +
     `\n\n[truncated — ${content.length - MAX_TOOL_RESULT_CHARS} more characters omitted]`
   );
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

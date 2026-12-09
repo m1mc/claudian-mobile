@@ -162,6 +162,23 @@ export interface Strings {
     tikhubApiKeyDesc: string;
     /** aria-labels for the eye toggle on masked key inputs. */
     revealKey: string;
+    providers: string;
+    providersDesc: (count: number) => string;
+    providersManage: string;
+    providersModalTitle: string;
+    providersEmpty: string;
+    providerName: string;
+    providerFormat: string;
+    providerFormatNames: Record<"anthropic" | "openai", string>;
+    providerBaseUrl: string;
+    providerBaseUrlDesc: string;
+    providerApiKey: string;
+    providerModels: string;
+    providerModelsDesc: string;
+    providerDelete: string;
+    providerAdd: string;
+    providerAddDesc: string;
+    providerPresetNames: Record<"gemini" | "openai" | "anthropic", string>;
     hideKey: string;
     dashscopeApiKey: string;
     dashscopeApiKeyDesc: string;

@@ -13,6 +13,12 @@ export interface ToolUseBlock {
   id: string;
   name: string;
   input: unknown;
+  /**
+   * Opaque data an OpenAI-compatible endpoint attaches to the call and needs
+   * back on the next request (Gemini's thought signature). Never sent to
+   * Anthropic-format endpoints.
+   */
+  providerData?: Record<string, unknown>;
 }
 
 export interface ToolResultBlock {
@@ -65,6 +71,22 @@ export type OpenLocation = "auto" | "sidebar" | "main";
 
 export const OPEN_LOCATIONS: OpenLocation[] = ["auto", "sidebar", "main"];
 
+/** Request format a service speaks: Anthropic Messages or OpenAI Chat Completions. */
+export type ProviderFormat = "anthropic" | "openai";
+
+export const PROVIDER_FORMATS: ProviderFormat[] = ["anthropic", "openai"];
+
+/** A service beyond the main one (apiKey/baseUrl/modelOptions above). */
+export interface ProviderConfig {
+  id: string;
+  name: string;
+  format: ProviderFormat;
+  baseUrl: string;
+  apiKey: string;
+  /** Models offered for this service in the model menu. */
+  models: string[];
+}
+
 export interface AgentSettings {
   language: LanguageSetting;
   apiKey: string;
@@ -72,6 +94,10 @@ export interface AgentSettings {
   model: string;
   /** Candidates offered by the composer's model button. */
   modelOptions: string[];
+  /** Services beyond the main one, listed in the same model menu. */
+  providers: ProviderConfig[];
+  /** Service the active model belongs to: a providers[].id, or "" for the main one. */
+  providerId: string;
   effort: EffortLevel;
   maxOutputTokens: number;
   maxIterations: number;
